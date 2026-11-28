@@ -32,7 +32,8 @@ da REA bateu no limite de memória com o bundle (~740 KB minificado); o resto fo
 
 ## JobStep (capturas em `jobstep/`)
 
-O fluxo útil fica depois do login, então estudei pelas capturas (não pela REA).
+Estudado pelas capturas e, depois, com a REA: ver [estudo REA do JobStep](estudo-rea-jobstep-2026-11-28.md)
+(mapa da API, nota, sugestões, funil e paywall).
 
 1. **Chat que propõe mudanças por item** ("Atualizar item da seção Experiência") com **Editar / Aceitar**.
 2. Cada mudança aceita mostra o **ganho de nota** ("Pontuação do currículo +2") e a nota fica sempre visível no topo.
