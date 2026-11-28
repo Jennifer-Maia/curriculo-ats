@@ -1,0 +1,23 @@
+.pagina {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.topo h1 { margin: 0; font-size: 1.75rem; }
+.subtitulo { margin: 0.25rem 0 0; color: var(--texto-suave); }
+.botao-principal {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.9rem 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--primaria);
+  color: #fff;
+  cursor: pointer;
+}
+.botao-principal:disabled { opacity: 0.6; cursor: not-allowed; }
+h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.vazio { color: var(--texto-suave); margin: 0; }
