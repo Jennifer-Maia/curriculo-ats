@@ -1,0 +1,19 @@
+# Dados pessoais (CVs, exportações) — nunca versionar
+privado/
+
+# Segredos
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Node / build
+node_modules/
+dist/
+coverage/
+*.log
+
+# Sistema / editor
+.DS_Store
+.vscode/
+.idea/
