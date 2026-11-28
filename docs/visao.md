@@ -41,4 +41,4 @@ engenharia reversa para estudar as referências, não a stack.
 
 ## Perguntas em aberto
 
-- Hospedagem do front: Vercel ou Cloudflare Pages?
+- Nenhuma no momento (ver spec 0001).

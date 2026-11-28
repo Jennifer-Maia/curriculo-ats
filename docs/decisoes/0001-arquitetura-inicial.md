@@ -7,11 +7,11 @@ Data: 2026-11-28 · Status: aceita (stack do front pode ser revista)
 | Tema | Decisão | Por quê |
 |---|---|---|
 | Dados | **Nuvem com sincronização** (Supabase: Postgres + login) | Usar no celular e no notebook com os mesmos dados |
-| Login | **Sim**, Supabase Auth; só a minha conta acessa (RLS) | Necessário para sincronizar; dados pessoais |
+| Login | **Sim**, Supabase Auth com **Google**; só a minha conta acessa (RLS) | Necessário para sincronizar; dados pessoais |
 | IA | **Função no servidor** (Supabase Edge Function) guarda a chave | Chave nunca vai para o navegador |
 | Provedor de IA | **Trocável**: uma interface única; começa com Claude | Poder trocar por custo/qualidade sem reescrever |
 | Front | React + TypeScript + Vite, PWA (sugestão do Claude) | Instalável pelo Chrome no Android; ecossistema grande |
-| Hospedagem do front | A definir (Vercel ou Cloudflare Pages, ambos grátis) | Detalhe; não bloqueia a spec |
+| Hospedagem do front | **Cloudflare Pages** | Grátis e sem limite de banda |
 
 ## "REA" no pedido original
 
