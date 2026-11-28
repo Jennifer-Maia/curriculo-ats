@@ -1,7 +1,7 @@
-# Tickets do MVP (rascunho)
+# Tickets do MVP
 
 Base: [spec 0001](0001-mvp.md). Cada ticket é pequeno, testável e vira uma issue no GitHub.
-"CA" = critério de aceite da spec que o ticket cumpre.
+"CA" = critério de aceite da spec que o ticket cumpre. Issue no GitHub = número do ticket + 1.
 
 | # | Ticket | Depende de | CA |
 |---|---|---|---|
@@ -15,15 +15,16 @@ Base: [spec 0001](0001-mvp.md). Cada ticket é pequeno, testável e vira uma iss
 | 8 | **Nova vaga (colar texto)**: `extrair-vaga`; dados extraídos editáveis | 4 | — |
 | 9 | **Compartilhar do Android**: Web Share Target no manifest → abre Nova vaga preenchida; só link → pede o texto | 8 | 1 |
 | 10 | **Nota ATS — regras**: módulo puro e determinístico, pesos num só lugar, decomposição | 5, 8 | 3 |
-| 11 | **Nota ATS — IA + tela Vaga**: `avaliar`, nota final, achados por severidade, palavras-chave tem/falta | 10 | 3 |
+| 11 | **Nota ATS — IA + tela Vaga**: `avaliar`, nota final com faixas, achados por severidade **agrupados por seção**, requisitos × experiência, palavras-chave tem/falta | 10, 17 | 3 |
 | 12 | **Checagem "nunca inventar"**: módulo determinístico que bloqueia número/ferramenta/empresa/cargo/data fora do CV base | 5 | 2 |
-| 13 | **Adaptar**: `sugerir` item a item com origem; Aceitar/Editar/Recusar; passa pela #12; prévia e nota atualizam | 11, 12 | 4 |
+| 13 | **Adaptar**: `sugerir` item a item com origem; **antes/depois** destacado; **progresso por seção**; Aceitar/Editar/Recusar; passa pela #12; prévia e nota atualizam | 11, 12, 17 | 4 |
 | 14 | **Exportar PDF clássico BR**: texto selecionável, estrutura inspirada no CV do JobStep (sem copiar visual) | 13 | 5 |
 | 15 | **Candidaturas**: registrar em 1 toque (vaga + versão + data), lista filtrável, mudar status | 13 | 6 |
 | 16 | **Início**: botão Nova vaga + candidaturas recentes com status e nota | 15 | — |
+| 17 | **Requisitos × experiência**: `ligar-requisitos` liga cada requisito a trechos do CV base; código confere que o trecho existe (senão descarta); status comprovado/parcial/falta | 5, 8 | 8 |
 
 ## Ordem sugerida
 
-1 → 2 → 3 → 4 → 5 → 12 (núcleo de honestidade cedo) → 8 → 10 → 11 → 13 → 15 → 14 → 9 → 6 → 7 → 16.
+1 → 2 → 3 → 4 → 5 → 12 (núcleo de honestidade cedo) → 8 → 17 → 10 → 11 → 13 → 15 → 14 → 9 → 6 → 7 → 16.
 
-Os módulos puros (#10 regras e #12 checagem) são os melhores para começar com TDD: não dependem de IA nem de rede.
+Os módulos puros (#10 regras, #12 checagem e a conferência de trechos do #17) são os melhores para começar com TDD: não dependem de IA nem de rede.
