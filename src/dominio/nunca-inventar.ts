@@ -1,3 +1,5 @@
+import { normalizar, PALAVRA, semPontuacaoFinal } from './texto'
+
 /**
  * Checagem "nunca inventar" (spec 0001): todo fato de um texto sugerido precisa existir no CV base.
  * Código determinístico, sem IA. Fatos checados:
@@ -10,11 +12,6 @@ export type FatoFaltando = { tipo: 'numero' | 'termo'; valor: string }
 export type ResultadoChecagem = { aprovada: boolean; faltando: FatoFaltando[] }
 
 const NUMERO = /\d+(?:[.,]\d+)*/g
-const PALAVRA = /[\p{L}\d][\p{L}\d.+#_-]*/gu
-
-function normalizar(texto: string): string {
-  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
 
 /** "1.200.000" e "1200000" → "1200000"; "1,5" → "1.5". */
 function normalizarNumero(bruto: string): string {
@@ -26,10 +23,6 @@ function normalizarNumero(bruto: string): string {
 
 function numerosDe(texto: string): string[] {
   return [...texto.matchAll(NUMERO)].map((m) => m[0])
-}
-
-function semPontuacaoFinal(palavra: string): string {
-  return palavra.replace(/[.\-_]+$/, '')
 }
 
 function temCaraTecnica(palavra: string): boolean {
