@@ -33,11 +33,12 @@ Uso pessoal (Jennifer), procurando vagas de dados (engenharia **e** analytics) p
 3. **Simples de usar no celular**: poucos toques entre "vi a vaga" e "CV adaptado + candidatura registrada".
 4. **Sem pegadinha**: nada pago escondido.
 
-## Perguntas em aberto (resolver no grilling antes da spec)
+## Decisões já tomadas
 
-- "REA" = **React**? (assumido: React + TypeScript + Vite, como PWA)
-- Onde roda a IA e onde fica a chave? (função serverless própria vs. chave do usuário no app)
-- Onde ficam os dados? (só no aparelho vs. nuvem sincronizando celular ↔ notebook)
-- Login: precisa? (se sincronizar, sim)
-- Qual provedor de IA? (Claude é o padrão sugerido)
-- Hospedagem (Vercel, Cloudflare, Supabase…)
+Ver [ADR 0001](decisoes/0001-arquitetura-inicial.md): dados na nuvem (Supabase) com login, IA via função no
+servidor, provedor trocável (começa com Claude), front React + TS + Vite como PWA. "REA" = ferramenta de
+engenharia reversa para estudar as referências, não a stack.
+
+## Perguntas em aberto
+
+- Nenhuma no momento (ver spec 0001).
