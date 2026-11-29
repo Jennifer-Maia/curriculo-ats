@@ -9,13 +9,31 @@ Gratuita, sem pegadinha de pagamento no final.
 - Registro simples de onde me candidatei
 - Funciona no notebook e no celular Android (PWA)
 
-**Status:** planejamento. Próximo passo: grilling → primeira spec.
+**Status:** MVP em construção — ver [spec 0001](docs/specs/0001-mvp.md) e [tickets](docs/specs/0001-mvp-tickets.md).
+
+## Rodar
+
+Precisa de Node 24.
+
+```bash
+npm install
+npm run dev        # abre em http://localhost:5173
+npm test           # testes (Vitest)
+npm run build      # gera dist/ (PWA instalável)
+```
+
+## Publicar (Cloudflare Pages)
+
+No painel do Cloudflare: Workers & Pages → Create → Pages → conectar este repositório.
+Build command: `npm run build` · Output: `dist` · Variável `NODE_VERSION=24`.
 
 ## Estrutura
 
 ```
 .
 ├── CLAUDE.md                  # instruções curtas para a IA
+├── src/                       # app React (PWA)
+├── public/                    # ícones e arquivos estáticos
 ├── docs/
 │   ├── visao.md               # o que o app faz, prioridades, perguntas em aberto
 │   ├── como-trabalhamos.md    # fluxo grilling → spec → tickets → TDD → review

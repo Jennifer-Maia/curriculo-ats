@@ -1,9 +1,14 @@
 # Currículo ATS
 
 App pessoal (PWA para notebook e Android) que adapta o currículo a cada vaga para passar em ATS, dá nota e
-registra candidaturas. Status: **planejamento** — ainda sem código.
+registra candidaturas. Status: **MVP em construção** (React + TS + Vite, PWA).
+
+## Comandos
+- `npm run dev` · `npm test` · `npm run lint` · `npm run typecheck` · `npm run build`
+- CI (GitHub Actions) roda lint, tipos, testes e build em todo PR.
 
 ## Regras
+- TDD: teste primeiro. Tickets = issues do GitHub (issue = ticket + 1).
 - Responder em português do Brasil, simples e direto.
 - **Nunca inventar** dados no CV: toda sugestão deriva do CV base.
 - Dados pessoais (CVs) ficam em `privado/` (fora do git). Nunca commitar CV, chaves ou `.env`.
