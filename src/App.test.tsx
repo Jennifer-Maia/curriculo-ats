@@ -106,7 +106,7 @@ describe('App', () => {
 
   it('do Início, abre Minhas candidaturas e volta', async () => {
     const { servicos } = montar(usuaria)
-    await userEvent.click(await screen.findByRole('button', { name: 'Minhas candidaturas' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver todas' }))
     expect(await screen.findByRole('heading', { name: 'Candidaturas' })).toBeInTheDocument()
     expect(servicos.candidaturas.listar).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
