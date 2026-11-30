@@ -55,3 +55,9 @@ export type StatusRequisito = 'comprovado' | 'parcial' | 'falta'
 export type TrechoCv = { secao: string; trecho: string }
 /** O que a IA devolve em ligar-requisitos (antes da conferência). */
 export type LigacaoIA = { indice: number; status: StatusRequisito; trechos: TrechoCv[] }
+
+export type SecaoCv = 'contato' | 'resumo' | 'experiencia' | 'formacao' | 'habilidades' | 'geral'
+/** Achado da avaliação da IA (ação avaliar). `trecho` = parte do CV citada ("" se geral). */
+export type AchadoIA = { severidade: 'alta' | 'media' | 'baixa'; secao: SecaoCv; mensagem: string; trecho: string }
+/** Parte da nota que vem da IA (40%). */
+export type AvaliacaoIA = { nota: number; resumo: string; achados: AchadoIA[] }

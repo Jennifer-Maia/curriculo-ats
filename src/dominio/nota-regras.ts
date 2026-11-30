@@ -3,7 +3,7 @@
  * mesma entrada → mesma nota, com a decomposição de cada parte e os achados que tiraram pontos.
  */
 import { contemTermo } from './texto'
-import type { Cv, Vaga } from './tipos'
+import type { Cv, StatusRequisito, Vaga } from './tipos'
 
 /** Pesos de cada regra (somam 100). Ajuste aqui — é o único lugar. */
 export const PESOS_REGRAS = {
@@ -36,6 +36,11 @@ export type Faixa = 'otimo' | 'bom' | 'melhorar'
 
 type Avaliacao = { fracao: number; achados: Achado[] }
 
+/** Resultado de requisitos × experiência (já conferido), quando existir. */
+export type EvidenciaNota = { requisito: string; obrigatorio: boolean; status: StatusRequisito }
+
+const VALOR_STATUS: Record<StatusRequisito, number> = { comprovado: 1, parcial: 0.5, falta: 0 }
+
 const NOMES: Record<IdRegra, string> = {
   obrigatorios: 'Requisitos obrigatórios',
   desejaveis: 'Desejáveis e palavras-chave',
@@ -59,14 +64,40 @@ function textoDoCv(cv: Cv): string {
   ].join('\n')
 }
 
-function cobertura(texto: string, termos: string[], achado: (t: string) => Achado): Avaliacao {
-  const unicos = [...new Map(termos.map((t) => [t.trim().toLowerCase(), t.trim()])).values()].filter(Boolean)
-  if (unicos.length === 0) return { fracao: 1, achados: [] }
-  const faltando = unicos.filter((t) => !contemTermo(texto, t))
-  return { fracao: (unicos.length - faltando.length) / unicos.length, achados: faltando.map(achado) }
+/** Termos sem repetir (ignorando maiúsculas), mantendo a primeira grafia. */
+function unicos(termos: string[]): string[] {
+  const vistos = new Map<string, string>()
+  for (const t of termos.map((x) => x.trim()).filter(Boolean)) {
+    if (!vistos.has(t.toLowerCase())) vistos.set(t.toLowerCase(), t)
+  }
+  return [...vistos.values()]
 }
 
-function avaliarObrigatorios(texto: string, vaga: Vaga): Avaliacao {
+function cobertura(texto: string, termos: string[], achado: (t: string) => Achado): Avaliacao {
+  const lista = unicos(termos)
+  if (lista.length === 0) return { fracao: 1, achados: [] }
+  const faltando = lista.filter((t) => !contemTermo(texto, t))
+  return { fracao: (lista.length - faltando.length) / lista.length, achados: faltando.map(achado) }
+}
+
+/** Nota pela comparação requisito a requisito (frases longas não precisam aparecer iguais no CV). */
+function porEvidencias(evidencias: EvidenciaNota[], tipo: 'obrigatório' | 'desejável'): Avaliacao {
+  const fracao = evidencias.reduce((a, e) => a + VALOR_STATUS[e.status], 0) / evidencias.length
+  const achados: Achado[] = evidencias.flatMap((e): Achado[] => {
+    if (e.status === 'falta') {
+      return [{ severidade: tipo === 'obrigatório' ? 'alta' : 'media', secao: 'experiencia', mensagem: `Falta requisito ${tipo}: "${e.requisito}"` }]
+    }
+    if (e.status === 'parcial' && tipo === 'obrigatório') {
+      return [{ severidade: 'media', secao: 'experiencia', mensagem: `Requisito só parcialmente comprovado: "${e.requisito}"` }]
+    }
+    return []
+  })
+  return { fracao, achados }
+}
+
+function avaliarObrigatorios(texto: string, vaga: Vaga, evidencias?: EvidenciaNota[]): Avaliacao {
+  const obrig = evidencias?.filter((e) => e.obrigatorio) ?? []
+  if (obrig.length > 0) return porEvidencias(obrig, 'obrigatório')
   return cobertura(texto, vaga.obrigatorios, (t) => ({
     severidade: 'alta',
     secao: 'habilidades',
@@ -74,7 +105,19 @@ function avaliarObrigatorios(texto: string, vaga: Vaga): Avaliacao {
   }))
 }
 
-function avaliarDesejaveis(texto: string, vaga: Vaga): Avaliacao {
+function avaliarDesejaveis(texto: string, vaga: Vaga, evidencias?: EvidenciaNota[]): Avaliacao {
+  const desej = evidencias?.filter((e) => !e.obrigatorio) ?? []
+  if (evidencias && evidencias.length > 0) {
+    const partes = [
+      ...(desej.length > 0 ? [porEvidencias(desej, 'desejável')] : []),
+      ...(vaga.palavrasChave.length > 0 ? [palavrasDesejaveis(texto, vaga.palavrasChave)] : []),
+    ]
+    if (partes.length === 0) return { fracao: 1, achados: [] }
+    return {
+      fracao: partes.reduce((a, p) => a + p.fracao, 0) / partes.length,
+      achados: partes.flatMap((p) => p.achados),
+    }
+  }
   const obrig = new Set(vaga.obrigatorios.map((t) => t.trim().toLowerCase()))
   const termos = [...vaga.desejaveis, ...vaga.palavrasChave].filter((t) => !obrig.has(t.trim().toLowerCase()))
   return cobertura(texto, termos, (t) => ({
@@ -82,6 +125,24 @@ function avaliarDesejaveis(texto: string, vaga: Vaga): Avaliacao {
     secao: 'habilidades',
     mensagem: `Falta palavra-chave desejável: "${t}"`,
   }))
+}
+
+function palavrasDesejaveis(texto: string, palavras: string[]): Avaliacao {
+  return cobertura(texto, palavras, (t) => ({
+    severidade: 'media',
+    secao: 'habilidades',
+    mensagem: `Falta palavra-chave desejável: "${t}"`,
+  }))
+}
+
+/** Palavras-chave da vaga que aparecem (ou não) no CV, sem repetir. */
+export function palavrasChaveDoCv(cv: Cv, palavras: string[]): { tem: string[]; falta: string[] } {
+  const texto = textoDoCv(cv)
+  const unicas = unicos(palavras)
+  return {
+    tem: unicas.filter((t) => contemTermo(texto, t)),
+    falta: unicas.filter((t) => !contemTermo(texto, t)),
+  }
 }
 
 function avaliarSecoes(cv: Cv): Avaliacao {
@@ -174,12 +235,15 @@ function avaliarFormato(cv: Cv): Avaliacao {
     : { fracao: 1, achados: [] }
 }
 
-/** @param hoje mês atual "AAAA-MM" (parâmetro para a nota ser determinística). */
-export function calcularNotaRegras(cv: Cv, vaga: Vaga, hoje: string): NotaRegras {
+/**
+ * @param hoje mês atual "AAAA-MM" (parâmetro para a nota ser determinística).
+ * @param evidencias resultado de requisitos × experiência; quando existe, é ele que mede os requisitos.
+ */
+export function calcularNotaRegras(cv: Cv, vaga: Vaga, hoje: string, evidencias?: EvidenciaNota[]): NotaRegras {
   const texto = textoDoCv(cv)
   const avaliacoes: Record<IdRegra, Avaliacao> = {
-    obrigatorios: avaliarObrigatorios(texto, vaga),
-    desejaveis: avaliarDesejaveis(texto, vaga),
+    obrigatorios: avaliarObrigatorios(texto, vaga, evidencias),
+    desejaveis: avaliarDesejaveis(texto, vaga, evidencias),
     secoes: avaliarSecoes(cv),
     contato: avaliarContato(cv),
     datas: avaliarDatas(cv, hoje),

@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioEvidencias } from '../dados/evidencias'
 import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
+import { montarAnalise } from '../dominio/analise'
+import { PESO_REGRAS_NA_FINAL } from '../dominio/nota-regras'
 import { conferirLigacoes, requisitosDaVaga, type RequisitoConferido } from '../dominio/requisitos'
-import type { Cv, LigacaoIA, StatusRequisito } from '../dominio/tipos'
+import type { AvaliacaoIA, Cv, LigacaoIA, SecaoCv, StatusRequisito } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
 
 type Props = {
@@ -12,24 +15,40 @@ type Props = {
   repoVagas: RepositorioVagas
   repoCv: RepositorioCv
   repoEvidencias: RepositorioEvidencias
+  repoAvaliacoes: RepositorioAvaliacoes
   aoVoltar?: () => void
 }
 
 const ROTULO: Record<StatusRequisito, string> = { comprovado: 'Comprovado', parcial: 'Parcial', falta: 'Falta' }
 const MODELO = { remoto: 'Remoto', hibrido: 'Híbrido', presencial: 'Presencial' } as const
+const FAIXA = { otimo: 'Ótimo', bom: 'Bom', melhorar: 'Precisa melhorar' } as const
+const SECAO: Record<SecaoCv, string> = {
+  contato: 'Contato',
+  resumo: 'Resumo',
+  experiencia: 'Experiência',
+  formacao: 'Formação',
+  habilidades: 'Habilidades',
+  geral: 'Geral',
+}
+const SEVERIDADE = { alta: 'Alta', media: 'Média', baixa: 'Baixa' } as const
 
-type Dados = { vaga: VagaSalva | null; cv: Cv | null; evidencias: RequisitoConferido[] }
+type Dados = { vaga: VagaSalva | null; cv: Cv | null; evidencias: RequisitoConferido[]; avaliacao: AvaliacaoIA | null }
 
-export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, aoVoltar }: Props) {
+const mesAtual = () => new Date().toISOString().slice(0, 7)
+
+export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, aoVoltar }: Props) {
   const [dados, setDados] = useState<Dados | null>(null)
-  const [comparando, setComparando] = useState(false)
+  const [analisando, setAnalisando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const idNota = useId()
+  const idPalavras = useId()
+  const idPontos = useId()
 
   useEffect(() => {
     let ativo = true
-    Promise.all([repoVagas.obter(idVaga), repoCv.carregar(), repoEvidencias.carregar(idVaga)])
-      .then(([vaga, salvo, evidencias]) => {
-        if (ativo) setDados({ vaga, cv: salvo?.cv ?? null, evidencias })
+    Promise.all([repoVagas.obter(idVaga), repoCv.carregar(), repoEvidencias.carregar(idVaga), repoAvaliacoes.carregar(idVaga)])
+      .then(([vaga, salvo, evidencias, avaliacao]) => {
+        if (ativo) setDados({ vaga, cv: salvo?.cv ?? null, evidencias, avaliacao })
       })
       .catch(() => {
         if (ativo) setErro('Não deu para abrir a vaga. Confira sua conexão e tente de novo.')
@@ -37,27 +56,43 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, ao
     return () => {
       ativo = false
     }
-  }, [idVaga, repoVagas, repoCv, repoEvidencias])
+  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes])
 
-  async function comparar() {
+  const analise = useMemo(() => {
+    if (!dados?.vaga || !dados.cv || (dados.evidencias.length === 0 && !dados.avaliacao)) return null
+    return montarAnalise({ cv: dados.cv, vaga: dados.vaga, evidencias: dados.evidencias, ia: dados.avaliacao, hoje: mesAtual() })
+  }, [dados])
+
+  async function analisar() {
     if (!dados?.vaga || !dados.cv) return
+    const { vaga, cv } = dados
     setErro(null)
-    setComparando(true)
+    setAnalisando(true)
     try {
-      const requisitos = requisitosDaVaga(dados.vaga)
-      const { ligacoes } = await ia.chamar<{ ligacoes: LigacaoIA[] }>('ligar-requisitos', {
-        cv: dados.cv,
-        requisitos,
-      })
-      const evidencias = conferirLigacoes(requisitos, ligacoes, dados.cv)
-      setDados({ ...dados, evidencias })
-      await repoEvidencias.salvar(idVaga, evidencias).catch(() => {
-        setErro('A comparação foi feita, mas não deu para salvar. Ela some se você sair da tela.')
+      const requisitos = requisitosDaVaga(vaga)
+      const [ligacao, avaliacao] = await Promise.all([
+        requisitos.length > 0
+          ? ia.chamar<{ ligacoes: LigacaoIA[] }>('ligar-requisitos', { cv, requisitos })
+          : Promise.resolve({ ligacoes: [] }),
+        ia.chamar<AvaliacaoIA>('avaliar', {
+          cv,
+          vaga: {
+            cargo: vaga.cargo,
+            obrigatorios: vaga.obrigatorios,
+            desejaveis: vaga.desejaveis,
+            palavrasChave: vaga.palavrasChave,
+          },
+        }),
+      ])
+      const evidencias = conferirLigacoes(requisitos, ligacao.ligacoes, cv)
+      setDados({ ...dados, evidencias, avaliacao })
+      await Promise.all([repoEvidencias.salvar(idVaga, evidencias), repoAvaliacoes.salvar(idVaga, avaliacao)]).catch(() => {
+        setErro('A análise foi feita, mas não deu para salvar. Ela some se você sair da tela.')
       })
     } catch (e) {
-      setErro(e instanceof ErroIA ? e.message : 'Não deu para comparar agora. Tente de novo.')
+      setErro(e instanceof ErroIA ? e.message : 'Não deu para analisar agora. Tente de novo.')
     } finally {
-      setComparando(false)
+      setAnalisando(false)
     }
   }
 
@@ -86,7 +121,6 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, ao
     )
   }
 
-  const temRequisitos = vaga.obrigatorios.length + vaga.desejaveis.length > 0
   const contagem = (s: StatusRequisito) => evidencias.filter((e) => e.status === s).length
 
   return (
@@ -115,43 +149,107 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, ao
         </p>
       )}
 
-      <section>
-        <h2>Requisitos × experiência</h2>
-        {!cv ? (
-          <p className="vazio">Cadastre seu CV base (no Início) para comparar com esta vaga.</p>
-        ) : !temRequisitos ? (
-          <p className="vazio">Esta vaga não tem requisitos cadastrados.</p>
-        ) : (
-          <>
-            {evidencias.length > 0 && (
-              <>
-                <p className="resumo-status">
-                  <span className="selo selo-comprovado">{contagem('comprovado')} comprovados</span>
-                  <span className="selo selo-parcial">{contagem('parcial')} parciais</span>
-                  <span className="selo selo-falta">{contagem('falta')} faltando</span>
-                </p>
-                <ul className="lista-requisitos" aria-label="Requisitos × experiência">
-                  {evidencias.map((e, i) => (
-                    <li key={i} className={`requisito requisito-${e.status}`}>
-                      <div className="requisito-linha">
-                        <strong>{e.requisito}</strong>
-                        {!e.obrigatorio && <span className="desejavel"> (desejável)</span>}
-                        <span className={`selo selo-${e.status}`}>{ROTULO[e.status]}</span>
-                      </div>
-                      {e.trechos.map((t, j) => (
-                        <blockquote key={j}>“{t.trecho}”</blockquote>
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <button type="button" className="botao-principal" onClick={comparar} disabled={comparando}>
-              {comparando ? 'Comparando…' : evidencias.length > 0 ? 'Comparar de novo' : 'Comparar com meu CV'}
-            </button>
-          </>
-        )}
-      </section>
+      {!cv ? (
+        <p className="vazio">Cadastre seu CV base (no Início) para analisar esta vaga.</p>
+      ) : (
+        <button type="button" className="botao-principal" onClick={analisar} disabled={analisando}>
+          {analisando ? 'Analisando… (até 1 min)' : analise ? 'Analisar de novo' : 'Analisar meu CV para esta vaga'}
+        </button>
+      )}
+
+      {analise && (
+        <>
+          <section className={`cartao-nota faixa-${analise.faixa}`} aria-labelledby={idNota}>
+            <h2 id={idNota}>Nota ATS</h2>
+            <p className="nota-grande">
+              {analise.notaFinal}
+              <small>/100</small> <span className="faixa">{FAIXA[analise.faixa]}</span>
+            </p>
+            <p className="decomposicao">
+              Regras: {analise.regras.total}/100 ({Math.round(PESO_REGRAS_NA_FINAL * 100)}%)
+              {analise.notaIA !== null && (
+                <>
+                  {' · '}IA: {analise.notaIA}/100 ({Math.round((1 - PESO_REGRAS_NA_FINAL) * 100)}%)
+                </>
+              )}
+            </p>
+            {analise.resumoIA && <p>{analise.resumoIA}</p>}
+            <details>
+              <summary>Como a parte de regras foi calculada</summary>
+              <ul>
+                {analise.regras.partes.map((p) => (
+                  <li key={p.id}>
+                    {p.nome}: {Math.round(p.pontos * 10) / 10} de {p.peso}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+
+          {analise.palavras.tem.length + analise.palavras.falta.length > 0 && (
+            <section aria-labelledby={idPalavras}>
+              <h2 id={idPalavras}>Palavras-chave</h2>
+              <p className="chips">
+                {analise.palavras.tem.map((p) => (
+                  <span key={p} className="selo selo-comprovado" title="Está no seu CV">
+                    {p}
+                  </span>
+                ))}
+                {analise.palavras.falta.map((p) => (
+                  <span key={p} className="selo selo-falta" title="Não está no seu CV">
+                    {p}
+                  </span>
+                ))}
+              </p>
+              <p className="dica">Verde: está no seu CV. Vermelho: não está. Só use as que você tem de verdade.</p>
+            </section>
+          )}
+
+          {analise.achadosPorSecao.length > 0 && (
+            <section aria-labelledby={idPontos}>
+              <h2 id={idPontos}>Pontos de melhoria</h2>
+              {analise.achadosPorSecao.map((g) => (
+                <div key={g.secao} className="grupo-achados">
+                  <h3>{SECAO[g.secao]}</h3>
+                  <ul>
+                    {g.achados.map((a, i) => (
+                      <li key={i}>
+                        <span className={`selo severidade-${a.severidade}`}>{SEVERIDADE[a.severidade]}</span> {a.mensagem}
+                        {a.trecho && <blockquote>“{a.trecho}”</blockquote>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+
+      {evidencias.length > 0 && (
+        <section>
+          <h2>Requisitos × experiência</h2>
+          <p className="resumo-status">
+            <span className="selo selo-comprovado">{contagem('comprovado')} comprovados</span>
+            <span className="selo selo-parcial">{contagem('parcial')} parciais</span>
+            <span className="selo selo-falta">{contagem('falta')} faltando</span>
+          </p>
+          <ul className="lista-requisitos" aria-label="Requisitos × experiência">
+            {evidencias.map((e, i) => (
+              <li key={i} className={`requisito requisito-${e.status}`}>
+                <div className="requisito-linha">
+                  <strong>{e.requisito}</strong>
+                  {!e.obrigatorio && <span className="desejavel"> (desejável)</span>}
+                  <span className={`selo selo-${e.status}`}>{ROTULO[e.status]}</span>
+                </div>
+                {e.trechos.map((t, j) => (
+                  <blockquote key={j}>“{t.trecho}”</blockquote>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   )
 }

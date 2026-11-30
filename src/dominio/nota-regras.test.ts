@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularNotaRegras, faixaDaNota, notaFinal, PESOS_REGRAS } from './nota-regras'
+import { calcularNotaRegras, faixaDaNota, notaFinal, palavrasChaveDoCv, PESOS_REGRAS } from './nota-regras'
 import type { Cv, Vaga } from './tipos'
 
 const HOJE = '2026-11'
@@ -158,6 +158,52 @@ describe('calcularNotaRegras', () => {
     const p = parte(calcularNotaRegras(cv, vaga, HOJE), 'formato')
     expect(p.pontos).toBe(0)
     expect(p.achados[0].mensagem).toMatch(/tabela/)
+  })
+})
+
+describe('calcularNotaRegras com requisitos × experiência', () => {
+  const vagaLonga: Vaga = {
+    ...vaga,
+    obrigatorios: ['SQL avançado com otimização de queries', 'Experiência com dbt'],
+    desejaveis: ['Docker'],
+    palavrasChave: ['Python', 'Airflow'],
+  }
+  const evidencias = [
+    { requisito: 'SQL avançado com otimização de queries', obrigatorio: true, status: 'comprovado' as const },
+    { requisito: 'Experiência com dbt', obrigatorio: true, status: 'parcial' as const },
+    { requisito: 'Docker', obrigatorio: false, status: 'falta' as const },
+  ]
+
+  it('obrigatórios usam o resultado da comparação (comprovado 1, parcial ½, falta 0)', () => {
+    const p = parte(calcularNotaRegras(cvBom(), vagaLonga, HOJE, evidencias), 'obrigatorios')
+    expect(p.pontos).toBeCloseTo(PESOS_REGRAS.obrigatorios * 0.75)
+    expect(p.achados).toEqual([
+      { severidade: 'media', secao: 'experiencia', mensagem: 'Requisito só parcialmente comprovado: "Experiência com dbt"' },
+    ])
+  })
+
+  it('desejáveis: média entre a comparação dos desejáveis e as palavras-chave', () => {
+    const p = parte(calcularNotaRegras(cvBom(), vagaLonga, HOJE, evidencias), 'desejaveis')
+    // desejáveis: Docker falta → 0; palavras-chave: Python tem, Airflow falta → ½
+    expect(p.pontos).toBeCloseTo(PESOS_REGRAS.desejaveis * 0.25)
+    expect(p.achados.map((a) => a.mensagem)).toEqual([
+      'Falta requisito desejável: "Docker"',
+      'Falta palavra-chave desejável: "Airflow"',
+    ])
+  })
+
+  it('sem comparação feita, continua como antes (busca do termo no texto)', () => {
+    const r = calcularNotaRegras(cvBom(), vaga, HOJE)
+    expect(r.total).toBe(100)
+  })
+})
+
+describe('palavrasChaveDoCv', () => {
+  it('separa as palavras-chave da vaga em "tem" e "falta", sem repetir', () => {
+    expect(palavrasChaveDoCv(cvBom(), ['Python', 'Airflow', 'python', 'Databricks'])).toEqual({
+      tem: ['Python', 'Databricks'],
+      falta: ['Airflow'],
+    })
   })
 })
 
