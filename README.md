@@ -22,10 +22,20 @@ npm test           # testes (Vitest)
 npm run build      # gera dist/ (PWA instalável)
 ```
 
+## Supabase (login e dados)
+
+1. Copie a URL e a chave **publishable** do projeto para `.env.local`:
+   `VITE_SUPABASE_URL=...` e `VITE_SUPABASE_PUBLISHABLE_KEY=...` (nunca a secret/service_role).
+2. Login Google: provedor ativado em Authentication → Sign In / Providers; em URL Configuration,
+   `http://localhost:5173/**` e o endereço do site publicado nas Redirect URLs.
+3. Tabelas: rode os arquivos de `supabase/migrations/` em ordem (SQL Editor do Supabase → colar → Run).
+   O teste `scripts/rls.test.ts` garante que toda tabela tem dono (`user_id`) e RLS ligado.
+
 ## Publicar (Cloudflare Pages)
 
 No painel do Cloudflare: Workers & Pages → Create → Pages → conectar este repositório.
-Build command: `npm run build` · Output: `dist` · Variável `NODE_VERSION=24`.
+Build command: `npm run build` · Output: `dist` · Variáveis: `NODE_VERSION=24`,
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (mesmos valores do `.env.local`).
 
 ## Estrutura
 
@@ -33,6 +43,7 @@ Build command: `npm run build` · Output: `dist` · Variável `NODE_VERSION=24`.
 .
 ├── CLAUDE.md                  # instruções curtas para a IA
 ├── src/                       # app React (PWA)
+├── supabase/migrations/       # tabelas e regras de acesso (RLS)
 ├── public/                    # ícones e arquivos estáticos
 ├── docs/
 │   ├── visao.md               # o que o app faz, prioridades, perguntas em aberto

@@ -1,21 +1,17 @@
 import './App.css'
+import type { Autenticacao } from './auth/autenticacao'
+import { useSessao } from './auth/useSessao'
+import Entrar from './telas/Entrar'
+import Inicio from './telas/Inicio'
 
-export default function App() {
-  return (
-    <main className="pagina">
-      <header className="topo">
-        <h1>Currículo ATS</h1>
-        <p className="subtitulo">Adapte o currículo a cada vaga — sem inventar nada.</p>
-      </header>
+export default function App({ auth }: { auth: Autenticacao }) {
+  const sessao = useSessao(auth)
 
-      <button type="button" className="botao-principal" disabled title="Em breve">
-        Nova vaga
-      </button>
-
-      <section aria-labelledby="titulo-candidaturas">
-        <h2 id="titulo-candidaturas">Candidaturas recentes</h2>
-        <p className="vazio">Nenhuma candidatura ainda.</p>
-      </section>
-    </main>
-  )
+  if (sessao.tipo === 'carregando') {
+    return <main className="pagina" aria-busy="true" />
+  }
+  if (sessao.tipo === 'fora') {
+    return <Entrar aoEntrar={() => auth.entrarComGoogle()} />
+  }
+  return <Inicio usuario={sessao.usuario} aoSair={() => void auth.sair().catch(() => {})} />
 }

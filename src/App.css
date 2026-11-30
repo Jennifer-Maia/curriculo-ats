@@ -21,3 +21,15 @@
 .botao-principal:disabled { opacity: 0.6; cursor: not-allowed; }
 h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
 .vazio { color: var(--texto-suave); margin: 0; }
+.topo-linha { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.botao-secundario {
+  font: inherit;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+.pagina-entrar { min-height: 70vh; justify-content: center; }
+.erro { color: #b91c1c; margin: 0; }
