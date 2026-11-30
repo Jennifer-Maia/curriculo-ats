@@ -1,27 +1,7 @@
-import { useId } from 'react'
+import Campo from './Campo'
 import type { Cv, Experiencia, Formacao } from '../dominio/tipos'
 
 type Props = { cv: Cv; aoMudar: (cv: Cv) => void }
-
-function Campo(props: {
-  rotulo: string
-  valor: string
-  aoMudar: (v: string) => void
-  multilinha?: boolean
-  dica?: string
-}) {
-  const id = useId()
-  return (
-    <div className="campo">
-      <label htmlFor={id}>{props.rotulo}</label>
-      {props.multilinha ? (
-        <textarea id={id} value={props.valor} rows={4} onChange={(e) => props.aoMudar(e.target.value)} />
-      ) : (
-        <input id={id} value={props.valor} placeholder={props.dica} onChange={(e) => props.aoMudar(e.target.value)} />
-      )}
-    </div>
-  )
-}
 
 const linhas = (texto: string) => texto.split('\n')
 
