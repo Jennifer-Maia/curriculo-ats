@@ -32,6 +32,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
     evidencias: { carregar: vi.fn().mockResolvedValue([]), salvar: vi.fn() },
     avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn() },
     adaptacoes: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
+    candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn(), mudarStatus: vi.fn() },
   }
   render(<App servicos={servicos} />)
   return { servicos, emitir: (u: Usuario | null) => ouvinte?.(u) }
@@ -101,5 +102,14 @@ describe('App', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: /Analista de Dados/ }))
     expect(servicos.vagas.obter).toHaveBeenCalledWith('v1')
+  })
+
+  it('do Início, abre Minhas candidaturas e volta', async () => {
+    const { servicos } = montar(usuaria)
+    await userEvent.click(await screen.findByRole('button', { name: 'Minhas candidaturas' }))
+    expect(await screen.findByRole('heading', { name: 'Candidaturas' })).toBeInTheDocument()
+    expect(servicos.candidaturas.listar).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
   })
 })

@@ -10,6 +10,8 @@ import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
 import type { Adaptacao, RepositorioAdaptacoes } from '../dados/adaptacoes'
 import type { Cv, SugestaoPlanaIA } from '../dominio/tipos'
 import type { Sugestao } from '../dominio/adaptar'
+import type { RepositorioCandidaturas } from '../dados/candidaturas'
+import type { Candidatura } from '../dominio/candidaturas'
 
 const cv: Cv = {
   contato: { nome: 'Ana', email: 'ana@ex.com', telefone: '1', local: 'SP' },
@@ -66,8 +68,25 @@ function servicos(salva: Adaptacao | null = null) {
     })),
     atualizar: vi.fn().mockResolvedValue(undefined),
   }
-  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes }
+  const repoCandidaturas: RepositorioCandidaturas = {
+    registrar: vi.fn(async (idVaga: string, idVersao: string | null) => candidatura(idVaga, idVersao)),
+    listar: vi.fn(),
+    daVaga: vi.fn().mockResolvedValue(null),
+    mudarStatus: vi.fn(),
+  }
+  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas }
 }
+
+const candidatura = (idVaga: string, idVersao: string | null): Candidatura => ({
+  id: 'c1',
+  idVaga,
+  idVersao,
+  cargo: vaga.cargo,
+  empresa: vaga.empresa,
+  data: '2026-11-30',
+  status: 'candidatei',
+  nota: null,
+})
 
 async function gerar(s: ReturnType<typeof servicos>) {
   render(<Adaptar idVaga="v1" {...s} />)
@@ -165,5 +184,29 @@ describe('Tela Adaptar', () => {
     vi.mocked(s.repoAvaliacoes.carregar).mockResolvedValue(null)
     render(<Adaptar idVaga="v1" {...s} />)
     expect(await screen.findByText(/Analise a vaga primeiro/)).toBeInTheDocument()
+  })
+
+  it('registra a candidatura em 1 toque, com a versão adaptada', async () => {
+    const s = servicos()
+    await gerar(s)
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar candidatura' }))
+    expect(s.repoCandidaturas.registrar).toHaveBeenCalledWith('v1', 'ver1')
+    expect(await screen.findByText(/Candidatura registrada em 30\/11\/2026/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar candidatura' })).not.toBeInTheDocument()
+  })
+
+  it('sem versão adaptada, registra com o CV base', async () => {
+    const s = servicos()
+    render(<Adaptar idVaga="v1" {...s} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar candidatura' }))
+    expect(s.repoCandidaturas.registrar).toHaveBeenCalledWith('v1', null)
+  })
+
+  it('se já registrou, mostra o status em vez do botão', async () => {
+    const s = servicos()
+    vi.mocked(s.repoCandidaturas.daVaga).mockResolvedValue({ ...candidatura('v1', 'ver1'), status: 'entrevista' })
+    render(<Adaptar idVaga="v1" {...s} />)
+    expect(await screen.findByText(/Candidatura registrada em 30\/11\/2026 · Entrevista/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar candidatura' })).not.toBeInTheDocument()
   })
 })

@@ -8,6 +8,7 @@ import MeuCvBase from './telas/MeuCvBase'
 import NovaVaga from './telas/NovaVaga'
 import Vaga from './telas/Vaga'
 import Adaptar from './telas/Adaptar'
+import Candidaturas from './telas/Candidaturas'
 
 type Tela =
   | { nome: 'inicio' }
@@ -15,9 +16,10 @@ type Tela =
   | { nome: 'nova-vaga' }
   | { nome: 'vaga'; id: string }
   | { nome: 'adaptar'; id: string }
+  | { nome: 'candidaturas' }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas } = servicos
   const sessao = useSessao(auth)
   const [tela, setTela] = useState<Tela>({ nome: 'inicio' })
   const inicio = () => setTela({ nome: 'inicio' })
@@ -57,9 +59,12 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoEvidencias={evidencias}
           repoAvaliacoes={avaliacoes}
           repoAdaptacoes={adaptacoes}
+          repoCandidaturas={candidaturas}
           aoVoltar={() => setTela({ nome: 'vaga', id: tela.id })}
         />
       )
+    case 'candidaturas':
+      return <Candidaturas repo={candidaturas} aoVoltar={inicio} aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })} />
     default:
       return (
         <Inicio
@@ -67,6 +72,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoVagas={vagas}
           aoSair={() => void auth.sair().catch(() => {})}
           aoAbrirCvBase={() => setTela({ nome: 'cv-base' })}
+          aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}
           aoNovaVaga={() => setTela({ nome: 'nova-vaga' })}
           aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })}
         />

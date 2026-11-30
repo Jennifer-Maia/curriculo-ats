@@ -123,3 +123,16 @@ legend { font-weight: 700; padding: 0 0.4rem; }
 .estado { font-weight: 700; color: var(--texto-suave); }
 .previa { border: 1px dashed var(--texto-suave); border-radius: 0.75rem; padding: 0.75rem 1rem; }
 .previa summary { font-weight: 700; cursor: pointer; }
+
+/* Candidaturas (ticket 15) */
+.filtros { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.filtro {
+  border: 1px solid var(--borda, #cbd5e1); background: transparent; color: var(--texto);
+  border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.9rem; cursor: pointer;
+}
+.filtro.ativo { background: var(--primaria); border-color: var(--primaria); color: #fff; font-weight: 600; }
+.candidatura { display: flex; flex-direction: column; gap: 0.35rem; }
+.status-candidatura { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--texto-suave); }
+.status-candidatura select { flex: 1; padding: 0.4rem; font-size: 1rem; }
+.concluir { display: flex; flex-direction: column; gap: 0.5rem; }
+.registrada { font-weight: 600; color: #15803d; margin: 0; }
