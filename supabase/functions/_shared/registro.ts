@@ -1,5 +1,7 @@
 import type { Acoes } from './acoes.ts'
 import { extrairCv } from './acoes/extrair-cv.ts'
+import { extrairVaga } from './acoes/extrair-vaga.ts'
+import { ligarRequisitos } from './acoes/ligar-requisitos.ts'
 
 /**
  * Ações de IA disponíveis. Cada ticket acrescenta a sua aqui
@@ -7,4 +9,6 @@ import { extrairCv } from './acoes/extrair-cv.ts'
  */
 export const ACOES: Acoes = {
   'extrair-cv': extrairCv,
+  'extrair-vaga': extrairVaga,
+  'ligar-requisitos': ligarRequisitos,
 }

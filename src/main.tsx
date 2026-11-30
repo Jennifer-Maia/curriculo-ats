@@ -5,6 +5,9 @@ import './index.css'
 import App from './App.tsx'
 import { autenticacaoSupabase, lerConfigSupabase } from './auth/autenticacao.ts'
 import { repositorioCvSupabase } from './dados/cv-base.ts'
+import { repositorioVagasSupabase } from './dados/vagas.ts'
+import { repositorioEvidenciasSupabase } from './dados/evidencias.ts'
+import type { Servicos } from './servicos.ts'
 import { clienteIASupabase } from './ia/cliente.ts'
 
 const raiz = createRoot(document.getElementById('root')!)
@@ -13,9 +16,16 @@ try {
   const { url, chave } = lerConfigSupabase(import.meta.env)
   const supabase = createClient(url, chave)
   const auth = autenticacaoSupabase(supabase.auth, window.location.origin)
+  const servicos: Servicos = {
+    auth,
+    ia: clienteIASupabase(supabase.functions),
+    cvBase: repositorioCvSupabase(supabase),
+    vagas: repositorioVagasSupabase(supabase),
+    evidencias: repositorioEvidenciasSupabase(supabase),
+  }
   raiz.render(
     <StrictMode>
-      <App auth={auth} ia={clienteIASupabase(supabase.functions)} cvBase={repositorioCvSupabase(supabase)} />
+      <App servicos={servicos} />
     </StrictMode>,
   )
 } catch (e) {
