@@ -11,6 +11,7 @@ import Vaga from './telas/Vaga'
 import Adaptar from './telas/Adaptar'
 import Candidaturas from './telas/Candidaturas'
 import Preferencias from './telas/Preferencias'
+import MelhorarCv from './telas/MelhorarCv'
 
 type Tela =
   | { nome: 'inicio' }
@@ -20,9 +21,10 @@ type Tela =
   | { nome: 'adaptar'; id: string }
   | { nome: 'candidaturas' }
   | { nome: 'preferencias' }
+  | { nome: 'melhorar' }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias, melhorias } = servicos
   const sessao = useSessao(auth)
   // Vaga compartilhada pelo Android (fica guardada até sair da Nova vaga, mesmo se precisar logar antes).
   const [compartilhado, setCompartilhado] = useState<Compartilhamento | null>(() => pegarCompartilhamentoPendente())
@@ -42,7 +44,11 @@ export default function App({ servicos }: { servicos: Servicos }) {
 
   switch (tela.nome) {
     case 'cv-base':
-      return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={inicio} />
+      return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={inicio} aoMelhorar={() => setTela({ nome: 'melhorar' })} />
+    case 'melhorar':
+      return (
+        <MelhorarCv ia={ia} repoCv={cvBase} repoMelhorias={melhorias} aoVoltar={() => setTela({ nome: 'cv-base' })} />
+      )
     case 'nova-vaga':
       return (
         <NovaVaga

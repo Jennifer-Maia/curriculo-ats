@@ -11,6 +11,8 @@ type Props = {
   ia: ClienteIA
   repo: RepositorioCv
   aoVoltar?: () => void
+  /** Abre a tela Melhorar CV base (spec 0002). */
+  aoMelhorar?: () => void
   /** Lê o texto de um PDF/DOCX (nos testes, uma versão falsa). */
   extrair?: (arquivo: File) => Promise<string>
 }
@@ -21,7 +23,7 @@ function mensagemDe(e: unknown, padrao: string) {
   return e instanceof ErroIA ? e.message : padrao
 }
 
-export default function MeuCvBase({ ia, repo, aoVoltar, extrair = extrairTexto }: Props) {
+export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = extrairTexto }: Props) {
   const [lendo, setLendo] = useState(false)
   const idArquivo = useId()
   const [etapa, setEtapa] = useState<Etapa>('carregando')
@@ -166,6 +168,11 @@ export default function MeuCvBase({ ia, repo, aoVoltar, extrair = extrairTexto }
 
       {etapa === 'editar' && cv && (
         <>
+          {aoMelhorar && (
+            <button type="button" className="botao-principal botao-destaque" onClick={aoMelhorar}>
+              Melhorar meu CV
+            </button>
+          )}
           {alertas.length > 0 && (
             <section className="alertas" aria-labelledby={idAlertas}>
               <h2 id={idAlertas}>Confira estes pontos</h2>

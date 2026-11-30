@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Adaptacao, RepositorioAdaptacoes } from '../dados/adaptacoes'
 import type { RepositorioCandidaturas } from '../dados/candidaturas'
 import { dataBR, ROTULO_STATUS, type Candidatura } from '../dominio/candidaturas'
@@ -11,10 +11,10 @@ import {
   daIA,
   prepararSugestoes,
   progressoPorSecao,
-  textoFinal,
-  type SecaoSugestao,
+  NOME_SECAO,
   type Sugestao,
 } from '../dominio/adaptar'
+import CartaoSugestao from './CartaoSugestao'
 import { montarAnalise } from '../dominio/analise'
 import { nomeArquivoPdf } from '../dominio/cv-classico'
 import { baixarPdfCv } from '../pdf/baixar'
@@ -46,100 +46,7 @@ type Dados = {
   candidatura: Candidatura | null
 }
 
-const NOME_SECAO: Record<SecaoSugestao, string> = { resumo: 'Resumo', experiencia: 'Experiência', habilidades: 'Habilidades' }
 const mesAtual = () => new Date().toISOString().slice(0, 7)
-
-function onde(cv: Cv, s: Sugestao): string {
-  if (s.alvo.tipo === 'bullet') {
-    const e = cv.experiencias[s.alvo.experiencia]
-    return e ? `Experiência · ${e.cargo} — ${e.empresa}` : 'Experiência'
-  }
-  return NOME_SECAO[s.secao]
-}
-
-function CartaoSugestao(props: { cv: Cv; s: Sugestao; aoMudar: (s: Sugestao) => void }) {
-  const { cv, s, aoMudar } = props
-  const [editando, setEditando] = useState(false)
-  const [texto, setTexto] = useState(textoFinal(s))
-  const idTexto = useId()
-  const resolvida = s.estado === 'aceita' || s.estado === 'editada' || s.estado === 'recusada'
-
-  return (
-    <article className={`sugestao sugestao-${s.estado}`}>
-      <header className="sugestao-topo">
-        <span className="onde">{onde(cv, s)}</span>
-        {s.ganho > 0 && <span className="ganho">+{s.ganho} pts (estimado)</span>}
-      </header>
-      <div className="diff">
-        <p className="antes">{s.antes}</p>
-        <p className="depois">{textoFinal(s)}</p>
-      </div>
-      {s.motivo && <p className="motivo">Por quê: {s.motivo}</p>}
-      {s.estado === 'bloqueada' && (
-        <p className="aviso-bloqueio">
-          Precisa de confirmação: não achei no seu CV base — {s.faltando.join(', ')}. Edite para tirar, ou confirme se é
-          verdade.
-        </p>
-      )}
-
-      {editando ? (
-        <div className="campo">
-          <label htmlFor={idTexto}>Seu texto</label>
-          <textarea id={idTexto} rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} />
-          <div className="acoes-sugestao">
-            <button
-              type="button"
-              className="botao-principal"
-              onClick={() => {
-                setEditando(false)
-                aoMudar({ ...s, estado: 'editada', editado: texto })
-              }}
-            >
-              Salvar edição
-            </button>
-            <button type="button" className="botao-secundario" onClick={() => setEditando(false)}>
-              Cancelar
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="acoes-sugestao">
-          {s.estado === 'bloqueada' ? (
-            <button type="button" className="botao-secundario" onClick={() => aoMudar({ ...s, estado: 'aceita' })}>
-              É verdade, aceitar
-            </button>
-          ) : (
-            !resolvida && (
-              <button type="button" className="botao-principal" onClick={() => aoMudar({ ...s, estado: 'aceita' })}>
-                Aceitar
-              </button>
-            )
-          )}
-          <button
-            type="button"
-            className="botao-secundario"
-            onClick={() => {
-              setTexto(textoFinal(s))
-              setEditando(true)
-            }}
-          >
-            Editar
-          </button>
-          {s.estado !== 'recusada' && (
-            <button type="button" className="botao-secundario" onClick={() => aoMudar({ ...s, estado: 'recusada' })}>
-              Recusar
-            </button>
-          )}
-          {resolvida && (
-            <span className="estado">
-              {s.estado === 'aceita' ? '✓ Aceita' : s.estado === 'editada' ? '✓ Editada' : 'Recusada'}
-            </span>
-          )}
-        </div>
-      )}
-    </article>
-  )
-}
 
 export default function Adaptar(props: Props) {
   const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, aoVoltar } = props

@@ -80,3 +80,13 @@ export type SugestaoPlanaIA = {
   motivo: string
   ganho: number
 }
+
+/** Item que a IA devolve em melhorar-cv (spec 0002). `pergunta` = "" quando não precisa de dado novo. */
+export type MelhoriaPlanaIA = {
+  tipo: 'resumo' | 'bullet' | 'habilidades'
+  experiencia: number
+  bullet: number
+  problema: string
+  depois: string
+  pergunta: string
+}

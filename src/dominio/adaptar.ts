@@ -29,6 +29,8 @@ export type Sugestao = {
   editado?: string
 }
 
+export const NOME_SECAO: Record<SecaoSugestao, string> = { resumo: 'Resumo', experiencia: 'Experiência', habilidades: 'Habilidades' }
+
 const SECAO: Record<AlvoSugestao['tipo'], SecaoSugestao> = {
   resumo: 'resumo',
   bullet: 'experiencia',
@@ -37,7 +39,7 @@ const SECAO: Record<AlvoSugestao['tipo'], SecaoSugestao> = {
 
 const itens = (texto: string) => texto.split('\n').map((x) => x.trim()).filter(Boolean)
 
-function antesDe(cv: Cv, alvo: AlvoSugestao): string | null {
+export function antesDe(cv: Cv, alvo: AlvoSugestao): string | null {
   switch (alvo.tipo) {
     case 'resumo':
       return cv.resumo

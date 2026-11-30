@@ -11,6 +11,7 @@ import { repositorioAvaliacoesSupabase } from './dados/avaliacoes.ts'
 import { repositorioAdaptacoesSupabase } from './dados/adaptacoes.ts'
 import { repositorioCandidaturasSupabase } from './dados/candidaturas.ts'
 import { repositorioPreferenciasSupabase } from './dados/preferencias.ts'
+import { repositorioMelhoriasSupabase } from './dados/melhorias.ts'
 import type { Servicos } from './servicos.ts'
 import { clienteIASupabase } from './ia/cliente.ts'
 
@@ -30,6 +31,7 @@ try {
     adaptacoes: repositorioAdaptacoesSupabase(supabase),
     candidaturas: repositorioCandidaturasSupabase(supabase),
     preferencias: repositorioPreferenciasSupabase(supabase),
+    melhorias: repositorioMelhoriasSupabase(supabase),
   }
   raiz.render(
     <StrictMode>
