@@ -37,3 +37,16 @@ export type Vaga = {
   desejaveis: string[]
   palavrasChave: string[]
 }
+
+export type ModeloTrabalho = 'remoto' | 'hibrido' | 'presencial'
+
+/** O que a IA extrai do texto de uma vaga (ação extrair-vaga). Editável antes de salvar. */
+export type VagaExtraida = {
+  cargo: string
+  empresa: string
+  modelo: ModeloTrabalho | null
+  obrigatorios: string[]
+  desejaveis: string[]
+  palavrasChave: string[]
+  valores: string[]
+}

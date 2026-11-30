@@ -1,8 +1,14 @@
 import type { Usuario } from '../auth/autenticacao'
 
-type Props = { usuario: Usuario; aoSair: () => void; aoAbrirCvBase: () => void }
+type Props = {
+  usuario: Usuario
+  aviso?: string | null
+  aoSair: () => void
+  aoAbrirCvBase: () => void
+  aoNovaVaga: () => void
+}
 
-export default function Inicio({ usuario, aoSair, aoAbrirCvBase }: Props) {
+export default function Inicio({ usuario, aviso, aoSair, aoAbrirCvBase, aoNovaVaga }: Props) {
   return (
     <main className="pagina">
       <header className="topo">
@@ -15,7 +21,9 @@ export default function Inicio({ usuario, aoSair, aoAbrirCvBase }: Props) {
         <p className="subtitulo">Olá, {usuario.nome ?? usuario.email ?? 'você'}.</p>
       </header>
 
-      <button type="button" className="botao-principal" disabled title="Em breve">
+      {aviso && <p className="sucesso">{aviso}</p>}
+
+      <button type="button" className="botao-principal" onClick={aoNovaVaga}>
         Nova vaga
       </button>
 
