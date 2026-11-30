@@ -7,11 +7,17 @@ import Inicio from './telas/Inicio'
 import MeuCvBase from './telas/MeuCvBase'
 import NovaVaga from './telas/NovaVaga'
 import Vaga from './telas/Vaga'
+import Adaptar from './telas/Adaptar'
 
-type Tela = { nome: 'inicio' } | { nome: 'cv-base' } | { nome: 'nova-vaga' } | { nome: 'vaga'; id: string }
+type Tela =
+  | { nome: 'inicio' }
+  | { nome: 'cv-base' }
+  | { nome: 'nova-vaga' }
+  | { nome: 'vaga'; id: string }
+  | { nome: 'adaptar'; id: string }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias, avaliacoes } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes } = servicos
   const sessao = useSessao(auth)
   const [tela, setTela] = useState<Tela>({ nome: 'inicio' })
   const inicio = () => setTela({ nome: 'inicio' })
@@ -38,6 +44,20 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoEvidencias={evidencias}
           repoAvaliacoes={avaliacoes}
           aoVoltar={inicio}
+          aoAdaptar={() => setTela({ nome: 'adaptar', id: tela.id })}
+        />
+      )
+    case 'adaptar':
+      return (
+        <Adaptar
+          idVaga={tela.id}
+          ia={ia}
+          repoVagas={vagas}
+          repoCv={cvBase}
+          repoEvidencias={evidencias}
+          repoAvaliacoes={avaliacoes}
+          repoAdaptacoes={adaptacoes}
+          aoVoltar={() => setTela({ nome: 'vaga', id: tela.id })}
         />
       )
     default:

@@ -133,4 +133,12 @@ describe('Tela Vaga', () => {
     expect(await screen.findByRole('region', { name: 'Nota ATS' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Analisar de novo' })).toBeInTheDocument()
   })
+
+  it('depois da análise, oferece adaptar o CV', async () => {
+    const aoAdaptar = vi.fn()
+    render(<Vaga idVaga="v1" {...servicos()} aoAdaptar={aoAdaptar} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Analisar meu CV para esta vaga' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Adaptar meu CV para esta vaga' }))
+    expect(aoAdaptar).toHaveBeenCalled()
+  })
 })

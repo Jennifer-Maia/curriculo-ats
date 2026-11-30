@@ -17,6 +17,7 @@ type Props = {
   repoEvidencias: RepositorioEvidencias
   repoAvaliacoes: RepositorioAvaliacoes
   aoVoltar?: () => void
+  aoAdaptar?: () => void
 }
 
 const ROTULO: Record<StatusRequisito, string> = { comprovado: 'Comprovado', parcial: 'Parcial', falta: 'Falta' }
@@ -36,7 +37,7 @@ type Dados = { vaga: VagaSalva | null; cv: Cv | null; evidencias: RequisitoConfe
 
 const mesAtual = () => new Date().toISOString().slice(0, 7)
 
-export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, aoVoltar }: Props) {
+export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, aoVoltar, aoAdaptar }: Props) {
   const [dados, setDados] = useState<Dados | null>(null)
   const [analisando, setAnalisando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -154,6 +155,12 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, re
       ) : (
         <button type="button" className="botao-principal" onClick={analisar} disabled={analisando}>
           {analisando ? 'Analisando… (até 1 min)' : analise ? 'Analisar de novo' : 'Analisar meu CV para esta vaga'}
+        </button>
+      )}
+
+      {analise && aoAdaptar && (
+        <button type="button" className="botao-principal botao-destaque" onClick={aoAdaptar}>
+          Adaptar meu CV para esta vaga
         </button>
       )}
 
