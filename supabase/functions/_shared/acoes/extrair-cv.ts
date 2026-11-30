@@ -44,5 +44,6 @@ export const extrairCv: Acao<{ texto: string }, z.infer<typeof esquemaCv>> = {
   montar: ({ texto }) => ({
     sistema: SISTEMA,
     mensagem: `Currículo:\n"""\n${texto}\n"""`,
+    esforco: 'baixo',
   }),
 }

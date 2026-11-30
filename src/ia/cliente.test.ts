@@ -24,6 +24,13 @@ describe('clienteIASupabase', () => {
     expect(erro).toMatchObject({ codigo: 'limite', message: corpo.mensagem })
   })
 
+  it('servidor estourou o tempo (sem JSON) vira aviso de demora, não de conexão', async () => {
+    const f = funcoes({ data: null, error: { context: new Response('timeout', { status: 546 }) } })
+    const erro = (await clienteIASupabase(f).chamar('extrair-cv', {}).catch((e) => e)) as ErroIA
+    expect(erro).toMatchObject({ codigo: 'demorou' })
+    expect(erro.message).toMatch(/demorou/)
+  })
+
   it('falha de rede vira ErroIA genérico', async () => {
     const f = funcoes({ data: null, error: new Error('Failed to fetch') })
     const erro = (await clienteIASupabase(f).chamar('extrair-cv', {}).catch((e) => e)) as ErroIA
