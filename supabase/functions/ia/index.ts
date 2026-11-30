@@ -1,18 +1,33 @@
 // Função "ia" (Supabase Edge Function, Deno). Só liga as peças reais; a lógica está em _shared/.
-// Segredo obrigatório (Supabase → Edge Functions → Secrets): ANTHROPIC_API_KEY.
-// Opcionais: IA_MODELO (padrão claude-opus-5-5), IA_LIMITE_DIARIO (padrão 50).
+// Segredos (Supabase → Edge Functions → Secrets):
+//   IA_PROVEDOR = gemini (padrão) ou claude
+//   GEMINI_API_KEY (se gemini) ou ANTHROPIC_API_KEY (se claude)
+//   Opcionais: IA_MODELO (padrão por provedor), IA_LIMITE_DIARIO (padrão 50).
 import Anthropic from '@anthropic-ai/sdk'
+import { GoogleGenAI } from '@google/genai'
 import { createClient } from '@supabase/supabase-js'
 import { ACOES } from '../_shared/registro.ts'
 import { criarHandler } from '../_shared/handler.ts'
 import { provedorClaude } from '../_shared/claude.ts'
+import { provedorGemini } from '../_shared/gemini.ts'
+import type { Provedor } from '../_shared/provedor.ts'
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
 const CHAVE_PUBLICA = Deno.env.get('SUPABASE_ANON_KEY')!
-const MODELO = Deno.env.get('IA_MODELO') ?? 'claude-opus-5-5'
 const LIMITE = Number(Deno.env.get('IA_LIMITE_DIARIO') ?? '50')
 
-const provedor = provedorClaude(new Anthropic(), MODELO)
+function escolherProvedor(): Provedor {
+  const modelo = Deno.env.get('IA_MODELO')
+  if (Deno.env.get('IA_PROVEDOR') === 'claude') {
+    return provedorClaude(new Anthropic(), modelo ?? 'claude-opus-5-5')
+  }
+  return provedorGemini(
+    new GoogleGenAI({ apiKey: Deno.env.get('GEMINI_API_KEY') }),
+    modelo ?? 'gemini-3.8-flash',
+  )
+}
+
+const provedor = escolherProvedor()
 
 /** Cliente Supabase agindo como quem fez o pedido (o RLS vale normalmente). */
 function supabaseDoPedido(req: Request) {

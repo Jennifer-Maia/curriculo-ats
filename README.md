@@ -28,7 +28,10 @@ Toda chamada de IA passa pela função `supabase/functions/ia` (a chave nunca va
 Lógica testável em `supabase/functions/_shared/`: login → ação → entrada válida → limite diário →
 Claude → saída validada por esquema.
 
-- Segredo no Supabase (Edge Functions → Secrets): `ANTHROPIC_API_KEY`. Opcionais: `IA_MODELO`, `IA_LIMITE_DIARIO` (padrão 50/dia).
+- Provedor trocável. Padrão: **Gemini** (plano grátis do Google AI Studio; nesse plano o Google pode usar o
+  conteúdo enviado para melhorar os produtos dele). Para usar Claude: `IA_PROVEDOR=claude` + `ANTHROPIC_API_KEY`.
+- Segredos no Supabase (Edge Functions → Secrets): `GEMINI_API_KEY`. Opcionais: `IA_MODELO`
+  (padrão `gemini-3.8-flash`), `IA_LIMITE_DIARIO` (padrão 50/dia).
 - Publicar: `npm run deploy:ia -- --project-ref <ref>` (precisa de `npx supabase login` uma vez).
 
 ## Supabase (login e dados)
