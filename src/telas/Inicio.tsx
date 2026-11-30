@@ -7,13 +7,15 @@ type Props = {
   repoVagas: RepositorioVagas
   aoSair: () => void
   aoAbrirCvBase: () => void
+  aoAbrirCandidaturas: () => void
   aoNovaVaga: () => void
   aoAbrirVaga: (id: string) => void
 }
 
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
 
-export default function Inicio({ usuario, repoVagas, aoSair, aoAbrirCvBase, aoNovaVaga, aoAbrirVaga }: Props) {
+export default function Inicio(props: Props) {
+  const { usuario, repoVagas, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoNovaVaga, aoAbrirVaga } = props
   const [vagas, setVagas] = useState<VagaResumo[] | null>(null)
   const [erro, setErro] = useState(false)
 
@@ -46,6 +48,10 @@ export default function Inicio({ usuario, repoVagas, aoSair, aoAbrirCvBase, aoNo
 
       <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirCvBase}>
         Meu CV base
+      </button>
+
+      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirCandidaturas}>
+        Minhas candidaturas
       </button>
 
       <section aria-labelledby="titulo-vagas">

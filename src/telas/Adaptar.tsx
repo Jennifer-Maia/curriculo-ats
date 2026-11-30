@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { Adaptacao, RepositorioAdaptacoes } from '../dados/adaptacoes'
+import type { RepositorioCandidaturas } from '../dados/candidaturas'
+import { dataBR, ROTULO_STATUS, type Candidatura } from '../dominio/candidaturas'
 import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioEvidencias } from '../dados/evidencias'
@@ -26,6 +28,7 @@ type Props = {
   repoEvidencias: RepositorioEvidencias
   repoAvaliacoes: RepositorioAvaliacoes
   repoAdaptacoes: RepositorioAdaptacoes
+  repoCandidaturas: RepositorioCandidaturas
   aoVoltar?: () => void
 }
 
@@ -36,6 +39,7 @@ type Dados = {
   evidencias: RequisitoConferido[]
   avaliacao: AvaliacaoIA | null
   adaptacao: Adaptacao | null
+  candidatura: Candidatura | null
 }
 
 const NOME_SECAO: Record<SecaoSugestao, string> = { resumo: 'Resumo', experiencia: 'Experiência', habilidades: 'Habilidades' }
@@ -134,9 +138,10 @@ function CartaoSugestao(props: { cv: Cv; s: Sugestao; aoMudar: (s: Sugestao) => 
 }
 
 export default function Adaptar(props: Props) {
-  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, aoVoltar } = props
+  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, aoVoltar } = props
   const [dados, setDados] = useState<Dados | null>(null)
   const [gerando, setGerando] = useState(false)
+  const [registrando, setRegistrando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
@@ -147,16 +152,25 @@ export default function Adaptar(props: Props) {
       repoEvidencias.carregar(idVaga),
       repoAvaliacoes.carregar(idVaga),
       repoAdaptacoes.carregar(idVaga),
+      repoCandidaturas.daVaga(idVaga),
     ])
-      .then(([vaga, salvo, evidencias, avaliacao, adaptacao]) => {
+      .then(([vaga, salvo, evidencias, avaliacao, adaptacao, candidatura]) => {
         if (ativo)
-          setDados({ vaga, cv: salvo?.cv ?? null, textoOriginal: salvo?.textoOriginal ?? '', evidencias, avaliacao, adaptacao })
+          setDados({
+            vaga,
+            cv: salvo?.cv ?? null,
+            textoOriginal: salvo?.textoOriginal ?? '',
+            evidencias,
+            avaliacao,
+            adaptacao,
+            candidatura,
+          })
       })
       .catch(() => ativo && setErro('Não deu para abrir. Confira sua conexão e tente de novo.'))
     return () => {
       ativo = false
     }
-  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes])
+  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas])
 
   const notas = useMemo(() => {
     if (!dados?.vaga || !dados.cv) return null
@@ -218,6 +232,20 @@ export default function Adaptar(props: Props) {
     }
   }
 
+  async function registrar() {
+    if (!dados) return
+    setErro(null)
+    setRegistrando(true)
+    try {
+      const candidatura = await repoCandidaturas.registrar(idVaga, dados.adaptacao?.idVersao ?? null)
+      setDados((d) => d && { ...d, candidatura })
+    } catch {
+      setErro('Não deu para registrar a candidatura. Confira a conexão e tente de novo.')
+    } finally {
+      setRegistrando(false)
+    }
+  }
+
   const voltar = aoVoltar && (
     <button type="button" className="botao-secundario" onClick={aoVoltar}>
       Voltar
@@ -233,7 +261,7 @@ export default function Adaptar(props: Props) {
     )
   }
 
-  const { vaga, cv, evidencias, avaliacao, adaptacao } = dados
+  const { vaga, cv, evidencias, avaliacao, adaptacao, candidatura } = dados
   const analisada = evidencias.length > 0 || avaliacao !== null
 
   return (
@@ -311,6 +339,18 @@ export default function Adaptar(props: Props) {
               <p>{notas.adaptado.habilidades.join(' · ')}</p>
             </details>
           )}
+
+          <section className="concluir" aria-label="Candidatura">
+            {candidatura ? (
+              <p className="registrada">
+                ✓ Candidatura registrada em {dataBR(candidatura.data)} · {ROTULO_STATUS[candidatura.status]}
+              </p>
+            ) : (
+              <button type="button" className="botao-principal" onClick={registrar} disabled={registrando}>
+                {registrando ? 'Registrando…' : 'Registrar candidatura'}
+              </button>
+            )}
+          </section>
         </>
       )}
     </main>
