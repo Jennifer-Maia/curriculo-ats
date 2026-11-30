@@ -4,6 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 import './index.css'
 import App from './App.tsx'
 import { autenticacaoSupabase, lerConfigSupabase } from './auth/autenticacao.ts'
+import { repositorioCvSupabase } from './dados/cv-base.ts'
+import { clienteIASupabase } from './ia/cliente.ts'
 
 const raiz = createRoot(document.getElementById('root')!)
 
@@ -13,7 +15,7 @@ try {
   const auth = autenticacaoSupabase(supabase.auth, window.location.origin)
   raiz.render(
     <StrictMode>
-      <App auth={auth} />
+      <App auth={auth} ia={clienteIASupabase(supabase.functions)} cvBase={repositorioCvSupabase(supabase)} />
     </StrictMode>,
   )
 } catch (e) {
