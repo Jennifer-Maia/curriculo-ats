@@ -28,6 +28,7 @@ function montar(lista: Candidatura[]) {
     aoSair: vi.fn(),
     aoAbrirCvBase: vi.fn(),
     aoAbrirCandidaturas: vi.fn(),
+    aoAbrirPreferencias: vi.fn(),
     aoNovaVaga: vi.fn(),
     aoAbrirVaga: vi.fn(),
   }

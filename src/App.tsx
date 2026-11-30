@@ -9,6 +9,7 @@ import NovaVaga from './telas/NovaVaga'
 import Vaga from './telas/Vaga'
 import Adaptar from './telas/Adaptar'
 import Candidaturas from './telas/Candidaturas'
+import Preferencias from './telas/Preferencias'
 
 type Tela =
   | { nome: 'inicio' }
@@ -17,9 +18,10 @@ type Tela =
   | { nome: 'vaga'; id: string }
   | { nome: 'adaptar'; id: string }
   | { nome: 'candidaturas' }
+  | { nome: 'preferencias' }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias } = servicos
   const sessao = useSessao(auth)
   const [tela, setTela] = useState<Tela>({ nome: 'inicio' })
   const inicio = () => setTela({ nome: 'inicio' })
@@ -45,6 +47,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoCv={cvBase}
           repoEvidencias={evidencias}
           repoAvaliacoes={avaliacoes}
+          repoPreferencias={preferencias}
           aoVoltar={inicio}
           aoAdaptar={() => setTela({ nome: 'adaptar', id: tela.id })}
         />
@@ -63,6 +66,8 @@ export default function App({ servicos }: { servicos: Servicos }) {
           aoVoltar={() => setTela({ nome: 'vaga', id: tela.id })}
         />
       )
+    case 'preferencias':
+      return <Preferencias repo={preferencias} aoVoltar={inicio} />
     case 'candidaturas':
       return <Candidaturas repo={candidaturas} aoVoltar={inicio} aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })} />
     default:
@@ -74,6 +79,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           aoSair={() => void auth.sair().catch(() => {})}
           aoAbrirCvBase={() => setTela({ nome: 'cv-base' })}
           aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}
+          aoAbrirPreferencias={() => setTela({ nome: 'preferencias' })}
           aoNovaVaga={() => setTela({ nome: 'nova-vaga' })}
           aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })}
         />

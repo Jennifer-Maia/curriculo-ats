@@ -2,6 +2,7 @@ import type { Autenticacao } from './auth/autenticacao'
 import type { RepositorioAdaptacoes } from './dados/adaptacoes'
 import type { RepositorioAvaliacoes } from './dados/avaliacoes'
 import type { RepositorioCandidaturas } from './dados/candidaturas'
+import type { RepositorioPreferencias } from './dados/preferencias'
 import type { RepositorioCv } from './dados/cv-base'
 import type { RepositorioEvidencias } from './dados/evidencias'
 import type { RepositorioVagas } from './dados/vagas'
@@ -17,4 +18,5 @@ export type Servicos = {
   avaliacoes: RepositorioAvaliacoes
   adaptacoes: RepositorioAdaptacoes
   candidaturas: RepositorioCandidaturas
+  preferencias: RepositorioPreferencias
 }

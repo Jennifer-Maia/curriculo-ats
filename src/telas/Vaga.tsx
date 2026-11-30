@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import type { RepositorioPreferencias } from '../dados/preferencias'
+import { aderencia, type Preferencias } from '../dominio/preferencias'
 import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioEvidencias } from '../dados/evidencias'
@@ -16,6 +18,7 @@ type Props = {
   repoCv: RepositorioCv
   repoEvidencias: RepositorioEvidencias
   repoAvaliacoes: RepositorioAvaliacoes
+  repoPreferencias: RepositorioPreferencias
   aoVoltar?: () => void
   aoAdaptar?: () => void
 }
@@ -33,11 +36,20 @@ const SECAO: Record<SecaoCv, string> = {
 }
 const SEVERIDADE = { alta: 'Alta', media: 'Média', baixa: 'Baixa' } as const
 
-type Dados = { vaga: VagaSalva | null; cv: Cv | null; evidencias: RequisitoConferido[]; avaliacao: AvaliacaoIA | null }
+const ROTULO_CRITERIO = { modelo: 'Modelo', area: 'Área', local: 'Local' } as const
+
+type Dados = {
+  vaga: VagaSalva | null
+  cv: Cv | null
+  evidencias: RequisitoConferido[]
+  avaliacao: AvaliacaoIA | null
+  prefs: Preferencias | null
+}
 
 const mesAtual = () => new Date().toISOString().slice(0, 7)
 
-export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, aoVoltar, aoAdaptar }: Props) {
+export default function Vaga(props: Props) {
+  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias, aoVoltar, aoAdaptar } = props
   const [dados, setDados] = useState<Dados | null>(null)
   const [analisando, setAnalisando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -47,9 +59,16 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, re
 
   useEffect(() => {
     let ativo = true
-    Promise.all([repoVagas.obter(idVaga), repoCv.carregar(), repoEvidencias.carregar(idVaga), repoAvaliacoes.carregar(idVaga)])
-      .then(([vaga, salvo, evidencias, avaliacao]) => {
-        if (ativo) setDados({ vaga, cv: salvo?.cv ?? null, evidencias, avaliacao })
+    Promise.all([
+      repoVagas.obter(idVaga),
+      repoCv.carregar(),
+      repoEvidencias.carregar(idVaga),
+      repoAvaliacoes.carregar(idVaga),
+      // preferências são extra: se falhar, a tela abre sem elas
+      repoPreferencias.carregar().catch(() => null),
+    ])
+      .then(([vaga, salvo, evidencias, avaliacao, prefs]) => {
+        if (ativo) setDados({ vaga, cv: salvo?.cv ?? null, evidencias, avaliacao, prefs })
       })
       .catch(() => {
         if (ativo) setErro('Não deu para abrir a vaga. Confira sua conexão e tente de novo.')
@@ -57,7 +76,7 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, re
     return () => {
       ativo = false
     }
-  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes])
+  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias])
 
   const analise = useMemo(() => {
     if (!dados?.vaga || !dados.cv || (dados.evidencias.length === 0 && !dados.avaliacao)) return null
@@ -122,6 +141,7 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, re
     )
   }
 
+  const ader = dados.prefs ? aderencia(dados.prefs, vaga) : null
   const contagem = (s: StatusRequisito) => evidencias.filter((e) => e.status === s).length
 
   return (
@@ -148,6 +168,23 @@ export default function Vaga({ idVaga, ia, repoVagas, repoCv, repoEvidencias, re
         <p role="alert" className="erro">
           {erro}
         </p>
+      )}
+
+      {ader && ader.total > 0 && (
+        <section className="aderencia" aria-label="Combina com você">
+          <h2>
+            Combina com você: {ader.combina} de {ader.total}
+          </h2>
+          <ul>
+            {ader.itens.map((i) => (
+              <li key={i.criterio} className={`aderencia-${i.status}`}>
+                <span>
+                  {ROTULO_CRITERIO[i.criterio]}: {i.detalhe}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!cv ? (
