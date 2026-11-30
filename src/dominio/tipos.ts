@@ -50,3 +50,8 @@ export type VagaExtraida = {
   palavrasChave: string[]
   valores: string[]
 }
+
+export type StatusRequisito = 'comprovado' | 'parcial' | 'falta'
+export type TrechoCv = { secao: string; trecho: string }
+/** O que a IA devolve em ligar-requisitos (antes da conferência). */
+export type LigacaoIA = { indice: number; status: StatusRequisito; trechos: TrechoCv[] }

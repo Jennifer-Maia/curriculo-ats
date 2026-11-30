@@ -1,0 +1,14 @@
+import type { Autenticacao } from './auth/autenticacao'
+import type { RepositorioCv } from './dados/cv-base'
+import type { RepositorioEvidencias } from './dados/evidencias'
+import type { RepositorioVagas } from './dados/vagas'
+import type { ClienteIA } from './ia/cliente'
+
+/** Tudo que o app usa de fora (Supabase, IA). Em main.tsx vem o real; nos testes, versões falsas. */
+export type Servicos = {
+  auth: Autenticacao
+  ia: ClienteIA
+  cvBase: RepositorioCv
+  vagas: RepositorioVagas
+  evidencias: RepositorioEvidencias
+}

@@ -22,7 +22,7 @@ const extraida: VagaExtraida = {
 
 function servicos() {
   const ia: ClienteIA = { chamar: vi.fn().mockResolvedValue(extraida) }
-  const repo: RepositorioVagas = { criar: vi.fn().mockResolvedValue('vaga-1') }
+  const repo: RepositorioVagas = { criar: vi.fn().mockResolvedValue('vaga-1'), listar: vi.fn(), obter: vi.fn() }
   return { ia, repo }
 }
 
@@ -60,6 +60,14 @@ describe('Nova vaga', () => {
       link: 'https://exemplo.com/vaga/1',
     })
     expect(aoSalvar).toHaveBeenCalledWith('vaga-1')
+  })
+
+  it('nome da vaga digitado prevalece sobre o cargo que a IA leu', async () => {
+    const { ia, repo } = servicos()
+    render(<NovaVaga ia={ia} repo={repo} aoSalvar={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Nome da vaga (opcional)'), 'Engenheiro de Dados Pleno')
+    await colarELer()
+    expect(await screen.findByLabelText('Cargo')).toHaveValue('Engenheiro de Dados Pleno')
   })
 
   it('texto inicial (ex.: vindo do Compartilhar) já aparece preenchido', () => {
