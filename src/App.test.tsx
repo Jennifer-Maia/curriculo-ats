@@ -122,4 +122,14 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
   })
+
+  it('vaga compartilhada pelo Android abre a Nova vaga preenchida', async () => {
+    const descricao = 'Engenheira de Dados. Requisitos: Python, SQL e Spark. '.repeat(6).trim()
+    window.history.replaceState(null, '', '/?text=' + encodeURIComponent(descricao) + '&url=' + encodeURIComponent('https://ex.com/v/1'))
+    montar(usuaria)
+    expect(await screen.findByLabelText('Texto da vaga')).toHaveValue(descricao)
+    expect(screen.getByLabelText('Link da vaga (opcional)')).toHaveValue('https://ex.com/v/1')
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(sessionStorage.length).toBe(0)
+  })
 })

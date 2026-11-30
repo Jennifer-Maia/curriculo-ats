@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 import { useSessao } from './auth/useSessao'
+import { pegarCompartilhamentoPendente, type Compartilhamento } from './compartilhar'
 import type { Servicos } from './servicos'
 import Entrar from './telas/Entrar'
 import Inicio from './telas/Inicio'
@@ -23,8 +24,14 @@ type Tela =
 export default function App({ servicos }: { servicos: Servicos }) {
   const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias } = servicos
   const sessao = useSessao(auth)
-  const [tela, setTela] = useState<Tela>({ nome: 'inicio' })
+  // Vaga compartilhada pelo Android (fica guardada até sair da Nova vaga, mesmo se precisar logar antes).
+  const [compartilhado, setCompartilhado] = useState<Compartilhamento | null>(() => pegarCompartilhamentoPendente())
+  const [tela, setTela] = useState<Tela>(() => (compartilhado ? { nome: 'nova-vaga' } : { nome: 'inicio' }))
   const inicio = () => setTela({ nome: 'inicio' })
+  const esquecerCompartilhado = () => {
+    pegarCompartilhamentoPendente.limpar()
+    setCompartilhado(null)
+  }
 
   if (sessao.tipo === 'carregando') {
     return <main className="pagina" aria-busy="true" />
@@ -37,7 +44,22 @@ export default function App({ servicos }: { servicos: Servicos }) {
     case 'cv-base':
       return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={inicio} />
     case 'nova-vaga':
-      return <NovaVaga ia={ia} repo={vagas} aoVoltar={inicio} aoSalvar={(id) => setTela({ nome: 'vaga', id })} />
+      return (
+        <NovaVaga
+          ia={ia}
+          repo={vagas}
+          textoInicial={compartilhado?.texto}
+          linkInicial={compartilhado?.link}
+          aoVoltar={() => {
+            esquecerCompartilhado()
+            inicio()
+          }}
+          aoSalvar={(id) => {
+            esquecerCompartilhado()
+            setTela({ nome: 'vaga', id })
+          }}
+        />
+      )
     case 'vaga':
       return (
         <Vaga

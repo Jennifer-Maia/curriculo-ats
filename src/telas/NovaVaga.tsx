@@ -84,6 +84,14 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
 
       {!vaga && (
         <section>
+          {linkInicial && !textoInicial && (
+            <p className="aviso-compartilhar">
+              Você compartilhou só o link. Abra a vaga, copie a descrição completa e cole no "Texto da vaga".{' '}
+              <a href={linkInicial} target="_blank" rel="noreferrer">
+                Abrir a vaga
+              </a>
+            </p>
+          )}
           <Campo rotulo="Nome da vaga (opcional)" valor={nome} aoMudar={setNome} dica="Ex.: Engenheiro de Dados Pleno" />
           <Campo rotulo="Texto da vaga" valor={texto} multilinha linhas={12} aoMudar={setTexto} />
           <Campo rotulo="Link da vaga (opcional)" valor={link} aoMudar={setLink} dica="https://…" />
