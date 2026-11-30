@@ -33,6 +33,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
     evidencias: { carregar: vi.fn().mockResolvedValue([]), salvar: vi.fn() },
     avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn() },
     adaptacoes: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
+    melhorias: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
     preferencias: { carregar: vi.fn().mockResolvedValue(PREFERENCIAS_VAZIAS), salvar: vi.fn() },
     candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn(), mudarStatus: vi.fn() },
   }
@@ -131,5 +132,25 @@ describe('App', () => {
     expect(screen.getByLabelText('Link da vaga (opcional)')).toHaveValue('https://ex.com/v/1')
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(sessionStorage.length).toBe(0)
+  })
+
+  it('de Meu CV base, abre Melhorar CV e volta para o CV base', async () => {
+    const { servicos } = montar(usuaria)
+    vi.mocked(servicos.cvBase.carregar).mockResolvedValue({
+      cv: {
+        contato: { nome: 'Ana', email: 'a@b.c', telefone: '1', local: 'SP' },
+        resumo: 'Analista.',
+        experiencias: [],
+        formacao: [],
+        habilidades: [],
+      },
+      textoOriginal: '',
+      atualizadoEm: '',
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Meu CV base' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Melhorar meu CV' }))
+    expect(await screen.findByRole('heading', { name: 'Melhorar CV base' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(await screen.findByRole('heading', { name: 'Meu CV base' })).toBeInTheDocument()
   })
 })
