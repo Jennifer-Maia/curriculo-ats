@@ -33,6 +33,14 @@ describe('provedorGemini', () => {
     expect(args.config?.systemInstruction).toBe('S')
     expect(args.config?.responseMimeType).toBe('application/json')
     expect(args.config?.responseJsonSchema).toEqual(esquemaParaGemini(esquema))
+    expect(args.config?.abortSignal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('esforço baixo vira pouco raciocínio (resposta mais rápida)', async () => {
+    const c = cliente({ text: '{"nome":"Ana"}', candidates: [{ finishReason: 'STOP' }] })
+    await provedorGemini(c, 'g').gerar({ sistema: 'S', mensagem: 'M', esforco: 'baixo' }, esquema)
+    const args = vi.mocked(c.models.generateContent).mock.calls[0][0]
+    expect(args.config?.thinkingConfig?.thinkingLevel).toBe('LOW')
   })
 
   it('resposta cortada vira erro', async () => {

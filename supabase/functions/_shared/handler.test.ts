@@ -95,6 +95,14 @@ describe('handler da função de IA', () => {
     expect(r.corpo.erro).toBe('resposta_invalida')
   })
 
+  it('IA demorou demais → 504 com mensagem clara', async () => {
+    const tempo = new DOMException('The operation timed out.', 'TimeoutError')
+    const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(tempo) } })
+    const r = await json(await criarHandler(d)(pedido({ acao: 'eco', entrada: { texto: 'olá' } })))
+    expect(r.status).toBe(504)
+    expect(r.corpo.erro).toBe('demorou')
+  })
+
   it('falha do provedor → 502 sem vazar detalhes internos', async () => {
     const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(new Error('sk-ant-segredo')) } })
     const r = await json(await criarHandler(d)(pedido({ acao: 'eco', entrada: { texto: 'olá' } })))

@@ -1,4 +1,4 @@
-import type { GoogleGenAI } from '@google/genai'
+import type { GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { z } from 'zod'
 import type { Provedor } from './provedor.ts'
 
@@ -32,6 +32,15 @@ export function esquemaParaGemini(esquema: z.ZodType): unknown {
   return limpar(z.toJSONSchema(esquema, { io: 'output', unrepresentable: 'any' }))
 }
 
+const NIVEL: Record<'baixo' | 'medio' | 'alto', ThinkingLevel> = {
+  baixo: 'LOW' as ThinkingLevel,
+  medio: 'MEDIUM' as ThinkingLevel,
+  alto: 'HIGH' as ThinkingLevel,
+}
+
+/** Desiste antes do limite de 150 s do Supabase, para o app receber uma mensagem clara. */
+export const TEMPO_MAXIMO_MS = 110_000
+
 /** Provedor Gemini (Google AI Studio): resposta em JSON no formato do esquema. */
 export function provedorGemini(cliente: ClienteGemini, modelo: string): Provedor {
   return {
@@ -43,6 +52,8 @@ export function provedorGemini(cliente: ClienteGemini, modelo: string): Provedor
           systemInstruction: pedido.sistema,
           responseMimeType: 'application/json',
           responseJsonSchema: esquemaParaGemini(esquema),
+          abortSignal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
+          ...(pedido.esforco ? { thinkingConfig: { thinkingLevel: NIVEL[pedido.esforco] } } : {}),
         },
       })
       const fim = resposta.candidates?.[0]?.finishReason

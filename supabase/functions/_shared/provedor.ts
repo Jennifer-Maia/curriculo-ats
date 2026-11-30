@@ -1,7 +1,12 @@
 import type { z } from 'zod'
 
 /** O que vai para a IA: instruções fixas (sistema) + o conteúdo do pedido. */
-export type Pedido = { sistema: string; mensagem: string }
+export type Pedido = {
+  sistema: string
+  mensagem: string
+  /** Quanto a IA deve "pensar" antes de responder. Tarefas mecânicas (extrair) usam 'baixo'. */
+  esforco?: 'baixo' | 'medio' | 'alto'
+}
 
 /**
  * Interface única de provedor de IA (ADR 0001): trocar Claude por outro provedor

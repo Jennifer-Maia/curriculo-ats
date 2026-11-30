@@ -25,8 +25,12 @@ async function lerErro(error: unknown): Promise<ErroIA> {
       const corpo = (await contexto.json()) as { erro?: string; mensagem?: string }
       if (corpo?.mensagem) return new ErroIA(corpo.erro ?? 'erro', corpo.mensagem)
     } catch {
-      /* corpo não era JSON: cai na mensagem genérica */
+      /* corpo não era JSON: segue abaixo */
     }
+    if ([504, 546].includes(contexto.status)) {
+      return new ErroIA('demorou', 'A IA demorou demais para responder. Tente de novo em instantes.')
+    }
+    return new ErroIA('servidor', 'O servidor da IA teve um problema. Tente de novo em instantes.')
   }
   return new ErroIA('rede', 'Não deu para falar com a IA. Confira sua conexão e tente de novo.')
 }

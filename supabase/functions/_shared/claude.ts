@@ -14,7 +14,10 @@ export function provedorClaude(cliente: ClienteClaude, modelo: string): Provedor
         max_tokens: 16000,
         system: pedido.sistema,
         messages: [{ role: 'user', content: pedido.mensagem }],
-        output_config: { format: zodOutputFormat(esquema) },
+        output_config: {
+          format: zodOutputFormat(esquema),
+          ...(pedido.esforco ? { effort: ({ baixo: 'low', medio: 'medium', alto: 'high' } as const)[pedido.esforco] } : {}),
+        },
       })
       if (resposta.stop_reason === 'refusal') throw new Error('A IA recusou o pedido.')
       if (resposta.stop_reason === 'max_tokens') throw new Error('Resposta da IA cortada (max_tokens).')
