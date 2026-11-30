@@ -1,0 +1,56 @@
+// Função "ia" (Supabase Edge Function, Deno). Só liga as peças reais; a lógica está em _shared/.
+// Segredos (Supabase → Edge Functions → Secrets):
+//   IA_PROVEDOR = gemini (padrão) ou claude
+//   GEMINI_API_KEY (se gemini) ou ANTHROPIC_API_KEY (se claude)
+//   Opcionais: IA_MODELO (padrão por provedor), IA_LIMITE_DIARIO (padrão 50).
+import Anthropic from '@anthropic-ai/sdk'
+import { GoogleGenAI } from '@google/genai'
+import { createClient } from '@supabase/supabase-js'
+import { ACOES } from '../_shared/registro.ts'
+import { criarHandler } from '../_shared/handler.ts'
+import { provedorClaude } from '../_shared/claude.ts'
+import { provedorGemini } from '../_shared/gemini.ts'
+import type { Provedor } from '../_shared/provedor.ts'
+
+const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
+const CHAVE_PUBLICA = Deno.env.get('SUPABASE_ANON_KEY')!
+const LIMITE = Number(Deno.env.get('IA_LIMITE_DIARIO') ?? '50')
+
+function escolherProvedor(): Provedor {
+  const modelo = Deno.env.get('IA_MODELO')
+  if (Deno.env.get('IA_PROVEDOR') === 'claude') {
+    return provedorClaude(new Anthropic(), modelo ?? 'claude-opus-5-5')
+  }
+  return provedorGemini(
+    new GoogleGenAI({ apiKey: Deno.env.get('GEMINI_API_KEY') }),
+    modelo ?? 'gemini-3.8-flash',
+  )
+}
+
+const provedor = escolherProvedor()
+
+/** Cliente Supabase agindo como quem fez o pedido (o RLS vale normalmente). */
+function supabaseDoPedido(req: Request) {
+  return createClient(URL_SUPABASE, CHAVE_PUBLICA, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
+
+Deno.serve(
+  criarHandler({
+    async autenticar(req) {
+      const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
+      if (!token) return null
+      const { data, error } = await supabaseDoPedido(req).auth.getUser(token)
+      return error || !data.user ? null : data.user.id
+    },
+    async registrarUso(req) {
+      const { data, error } = await supabaseDoPedido(req).rpc('registrar_uso_ia', { p_limite: LIMITE })
+      if (error) throw error
+      return data === true
+    },
+    provedor,
+    acoes: ACOES,
+  }),
+)
