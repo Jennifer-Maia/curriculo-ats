@@ -19,6 +19,7 @@ type CodigoErro =
   | 'resposta_invalida'
   | 'provedor'
   | 'demorou'
+  | 'ocupada'
   | 'metodo'
 
 const MENSAGENS: Record<CodigoErro, string> = {
@@ -29,6 +30,7 @@ const MENSAGENS: Record<CodigoErro, string> = {
   resposta_invalida: 'A IA respondeu num formato inesperado. Nada foi salvo; tente de novo.',
   provedor: 'Não deu para falar com a IA agora. Tente de novo em instantes.',
   demorou: 'A IA demorou demais para responder. Tente de novo em instantes.',
+  ocupada: 'A IA gratuita está sobrecarregada agora. Tente de novo em alguns minutos.',
   metodo: 'Use POST.',
 }
 
@@ -95,6 +97,7 @@ export function criarHandler(deps: Dependencias) {
       const nomeErro = (e as { name?: string })?.name
       console.error(JSON.stringify({ acao: nome, ms: Date.now() - inicio, ok: false, erro: String(e) }))
       if (nomeErro === 'TimeoutError' || nomeErro === 'AbortError') return erro(504, 'demorou')
+      if (nomeErro === 'IAOcupada') return erro(503, 'ocupada')
       return erro(502, 'provedor')
     }
 

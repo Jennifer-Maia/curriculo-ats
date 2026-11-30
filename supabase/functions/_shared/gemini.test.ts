@@ -63,4 +63,38 @@ describe('provedorGemini', () => {
       provedorGemini(c, 'g').gerar({ sistema: 'S', mensagem: 'M' }, esquema),
     ).rejects.toThrow()
   })
+
+  it('modelo sobrecarregado (503): tenta o modelo reserva', async () => {
+    const ocupado = Object.assign(new Error('high demand'), { status: 503 })
+    const gerar = vi
+      .fn()
+      .mockRejectedValueOnce(ocupado)
+      .mockResolvedValueOnce({ text: '{"nome":"Ana"}', candidates: [{ finishReason: 'STOP' }] })
+    const c = { models: { generateContent: gerar } } as unknown as ClienteGemini
+    const saida = await provedorGemini(c, ['principal', 'reserva'], { esperaMs: 0 }).gerar(
+      { sistema: 'S', mensagem: 'M' },
+      esquema,
+    )
+    expect(saida).toEqual({ nome: 'Ana' })
+    expect(gerar.mock.calls.map((ch) => ch[0].model)).toEqual(['principal', 'reserva'])
+  })
+
+  it('todos sobrecarregados: erro de IA ocupada', async () => {
+    const ocupado = Object.assign(new Error('quota'), { status: 429 })
+    const c = { models: { generateContent: vi.fn().mockRejectedValue(ocupado) } } as unknown as ClienteGemini
+    const erro = await provedorGemini(c, ['a', 'b'], { esperaMs: 0 })
+      .gerar({ sistema: 'S', mensagem: 'M' }, esquema)
+      .catch((e) => e)
+    expect((erro as Error).name).toBe('IAOcupada')
+  })
+
+  it('erro que não é de sobrecarga (ex.: chave inválida) não tenta outro modelo', async () => {
+    const chave = Object.assign(new Error('API key not valid'), { status: 400 })
+    const gerar = vi.fn().mockRejectedValue(chave)
+    const c = { models: { generateContent: gerar } } as unknown as ClienteGemini
+    await expect(
+      provedorGemini(c, ['a', 'b'], { esperaMs: 0 }).gerar({ sistema: 'S', mensagem: 'M' }, esquema),
+    ).rejects.toThrow('API key')
+    expect(gerar).toHaveBeenCalledTimes(1)
+  })
 })

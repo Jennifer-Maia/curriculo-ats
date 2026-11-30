@@ -2,7 +2,8 @@
 // Segredos (Supabase → Edge Functions → Secrets):
 //   IA_PROVEDOR = gemini (padrão) ou claude
 //   GEMINI_API_KEY (se gemini) ou ANTHROPIC_API_KEY (se claude)
-//   Opcionais: IA_MODELO (padrão por provedor), IA_LIMITE_DIARIO (padrão 50).
+//   Opcionais: IA_MODELO (padrão por provedor), IA_MODELOS_RESERVA (Gemini; padrão gemini-3.1-flash-lite),
+//   IA_LIMITE_DIARIO (padrão 50).
 import Anthropic from '@anthropic-ai/sdk'
 import { GoogleGenAI } from '@google/genai'
 import { createClient } from '@supabase/supabase-js'
@@ -21,10 +22,15 @@ function escolherProvedor(): Provedor {
   if (Deno.env.get('IA_PROVEDOR') === 'claude') {
     return provedorClaude(new Anthropic(), modelo ?? 'claude-opus-5-5')
   }
-  return provedorGemini(
-    new GoogleGenAI({ apiKey: Deno.env.get('GEMINI_API_KEY') }),
+  // Principal + reservas (separados por vírgula). Reserva só entra se o principal estiver sobrecarregado.
+  const reservas = (Deno.env.get('IA_MODELOS_RESERVA') ?? 'gemini-3.1-flash-lite')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean)
+  return provedorGemini(new GoogleGenAI({ apiKey: Deno.env.get('GEMINI_API_KEY') }), [
     modelo ?? 'gemini-3.8-flash',
-  )
+    ...reservas,
+  ])
 }
 
 const provedor = escolherProvedor()

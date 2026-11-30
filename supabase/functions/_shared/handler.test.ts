@@ -103,6 +103,14 @@ describe('handler da função de IA', () => {
     expect(r.corpo.erro).toBe('demorou')
   })
 
+  it('IA gratuita sobrecarregada → 503 com mensagem clara', async () => {
+    const ocupada = Object.assign(new Error('todos ocupados'), { name: 'IAOcupada' })
+    const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(ocupada) } })
+    const r = await json(await criarHandler(d)(pedido({ acao: 'eco', entrada: { texto: 'olá' } })))
+    expect(r.status).toBe(503)
+    expect(r.corpo.erro).toBe('ocupada')
+  })
+
   it('falha do provedor → 502 sem vazar detalhes internos', async () => {
     const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(new Error('sk-ant-segredo')) } })
     const r = await json(await criarHandler(d)(pedido({ acao: 'eco', entrada: { texto: 'olá' } })))
