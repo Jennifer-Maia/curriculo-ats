@@ -7,6 +7,7 @@ import { autenticacaoSupabase, lerConfigSupabase } from './auth/autenticacao.ts'
 import { repositorioCvSupabase } from './dados/cv-base.ts'
 import { repositorioVagasSupabase } from './dados/vagas.ts'
 import { repositorioEvidenciasSupabase } from './dados/evidencias.ts'
+import { repositorioAvaliacoesSupabase } from './dados/avaliacoes.ts'
 import type { Servicos } from './servicos.ts'
 import { clienteIASupabase } from './ia/cliente.ts'
 
@@ -22,6 +23,7 @@ try {
     cvBase: repositorioCvSupabase(supabase),
     vagas: repositorioVagasSupabase(supabase),
     evidencias: repositorioEvidenciasSupabase(supabase),
+    avaliacoes: repositorioAvaliacoesSupabase(supabase),
   }
   raiz.render(
     <StrictMode>

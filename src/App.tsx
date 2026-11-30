@@ -11,7 +11,7 @@ import Vaga from './telas/Vaga'
 type Tela = { nome: 'inicio' } | { nome: 'cv-base' } | { nome: 'nova-vaga' } | { nome: 'vaga'; id: string }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes } = servicos
   const sessao = useSessao(auth)
   const [tela, setTela] = useState<Tela>({ nome: 'inicio' })
   const inicio = () => setTela({ nome: 'inicio' })
@@ -36,6 +36,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoVagas={vagas}
           repoCv={cvBase}
           repoEvidencias={evidencias}
+          repoAvaliacoes={avaliacoes}
           aoVoltar={inicio}
         />
       )

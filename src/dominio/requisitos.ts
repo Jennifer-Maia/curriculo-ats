@@ -40,12 +40,14 @@ function textosDoCv(cv: Cv): string[] {
     .map(comparavel)
 }
 
+/** O trecho existe de verdade no CV base? (ignora maiúsculas, acentos e espaços extras) */
+export function trechoExisteNoCv(cv: Cv, trecho: string): boolean {
+  const t = comparavel(trecho)
+  return t.length >= MINIMO_CARACTERES && textosDoCv(cv).some((campo) => campo.includes(t))
+}
+
 export function conferirLigacoes(requisitos: Requisito[], ligacoes: LigacaoIA[], cv: Cv): RequisitoConferido[] {
-  const textos = textosDoCv(cv)
-  const existe = (trecho: string) => {
-    const t = comparavel(trecho)
-    return t.length >= MINIMO_CARACTERES && textos.some((campo) => campo.includes(t))
-  }
+  const existe = (trecho: string) => trechoExisteNoCv(cv, trecho)
 
   return requisitos.map((r) => {
     const ligacao = ligacoes.find((l) => l.indice === r.indice)

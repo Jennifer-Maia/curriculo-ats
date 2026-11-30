@@ -30,6 +30,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
       obter: vi.fn().mockResolvedValue(null),
     },
     evidencias: { carregar: vi.fn().mockResolvedValue([]), salvar: vi.fn() },
+    avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn() },
   }
   render(<App servicos={servicos} />)
   return { servicos, emitir: (u: Usuario | null) => ouvinte?.(u) }

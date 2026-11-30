@@ -6,15 +6,16 @@ import type { ClienteIA } from '../ia/cliente'
 import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioEvidencias } from '../dados/evidencias'
-import type { Cv } from '../dominio/tipos'
+import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
+import type { AvaliacaoIA, Cv } from '../dominio/tipos'
 
 const cv: Cv = {
-  contato: { nome: 'Ana', email: '', telefone: '', local: '' },
-  resumo: '',
+  contato: { nome: 'Ana', email: 'ana@ex.com', telefone: '1', local: 'SP' },
+  resumo: 'Analista de dados.',
   experiencias: [
     { cargo: 'Analista', empresa: 'X', inicio: '2021-03', fim: null, bullets: ['Criei painéis em Power BI'] },
   ],
-  formacao: [],
+  formacao: [{ curso: 'SI', instituicao: 'USP' }],
   habilidades: ['SQL'],
 }
 
@@ -26,20 +27,29 @@ const vaga: VagaSalva = {
   modelo: 'remoto',
   obrigatorios: ['Power BI', 'Spark'],
   desejaveis: [],
-  palavrasChave: [],
+  palavrasChave: ['SQL', 'dbt'],
   valores: [],
   texto: 'texto da vaga',
   link: '',
 }
 
+const avaliacaoIA: AvaliacaoIA = {
+  nota: 70,
+  resumo: 'Aderência razoável.',
+  achados: [{ severidade: 'media', secao: 'resumo', mensagem: 'Resumo genérico demais', trecho: 'Analista de dados.' }],
+}
+
 function servicos(opcoes: { semCv?: boolean } = {}) {
   const ia: ClienteIA = {
-    chamar: vi.fn().mockResolvedValue({
-      ligacoes: [
-        { indice: 0, status: 'comprovado', trechos: [{ secao: 'experiencia', trecho: 'Criei painéis em Power BI' }] },
-        { indice: 1, status: 'comprovado', trechos: [{ secao: 'experiencia', trecho: 'Usei Spark todo dia' }] },
-      ],
-    }),
+    chamar: vi.fn(async (acao: string) => {
+      if (acao === 'avaliar') return avaliacaoIA
+      return {
+        ligacoes: [
+          { indice: 0, status: 'comprovado', trechos: [{ secao: 'experiencia', trecho: 'Criei painéis em Power BI' }] },
+          { indice: 1, status: 'comprovado', trechos: [{ secao: 'experiencia', trecho: 'Usei Spark todo dia' }] },
+        ],
+      }
+    }) as ClienteIA['chamar'],
   }
   const repoVagas = { obter: vi.fn().mockResolvedValue(vaga) } as unknown as RepositorioVagas
   const repoCv: RepositorioCv = {
@@ -50,7 +60,11 @@ function servicos(opcoes: { semCv?: boolean } = {}) {
     carregar: vi.fn().mockResolvedValue([]),
     salvar: vi.fn().mockResolvedValue(undefined),
   }
-  return { ia, repoVagas, repoCv, repoEvidencias }
+  const repoAvaliacoes: RepositorioAvaliacoes = {
+    carregar: vi.fn().mockResolvedValue(null),
+    salvar: vi.fn().mockResolvedValue(undefined),
+  }
+  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes }
 }
 
 describe('Tela Vaga', () => {
@@ -60,11 +74,10 @@ describe('Tela Vaga', () => {
     expect(screen.getByText(/Empresa Y/)).toBeInTheDocument()
   })
 
-  it('comparar com o CV: mostra comprovado com trecho real e descarta trecho inventado', async () => {
+  it('analisar: chama a IA duas vezes e salva requisitos e avaliação', async () => {
     const s = servicos()
     render(<Vaga idVaga="v1" {...s} />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Comparar com meu CV' }))
-
+    await userEvent.click(await screen.findByRole('button', { name: 'Analisar meu CV para esta vaga' }))
     expect(s.ia.chamar).toHaveBeenCalledWith('ligar-requisitos', {
       cv,
       requisitos: [
@@ -72,31 +85,52 @@ describe('Tela Vaga', () => {
         { indice: 1, texto: 'Spark', obrigatorio: true },
       ],
     })
+    expect(s.ia.chamar).toHaveBeenCalledWith('avaliar', {
+      cv,
+      vaga: { cargo: 'Analista de Dados', obrigatorios: ['Power BI', 'Spark'], desejaveis: [], palavrasChave: ['SQL', 'dbt'] },
+    })
+    await screen.findByRole('region', { name: 'Nota ATS' })
+    expect(s.repoEvidencias.salvar).toHaveBeenCalledWith('v1', expect.any(Array))
+    expect(s.repoAvaliacoes.salvar).toHaveBeenCalledWith('v1', avaliacaoIA)
+  })
+
+  it('mostra nota final com decomposição, palavras-chave e pontos por seção', async () => {
+    render(<Vaga idVaga="v1" {...servicos()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Analisar meu CV para esta vaga' }))
+    const nota = await screen.findByRole('region', { name: 'Nota ATS' })
+    expect(within(nota).getByText(/Regras/)).toBeInTheDocument()
+    expect(within(nota).getByText(/IA/)).toBeInTheDocument()
+    const palavras = screen.getByRole('region', { name: 'Palavras-chave' })
+    expect(within(palavras).getByText('SQL')).toBeInTheDocument()
+    expect(within(palavras).getByText('dbt')).toBeInTheDocument()
+    const pontos = screen.getByRole('region', { name: 'Pontos de melhoria' })
+    expect(within(pontos).getByText('Resumo genérico demais')).toBeInTheDocument()
+  })
+
+  it('requisito com trecho inventado aparece como Falta', async () => {
+    render(<Vaga idVaga="v1" {...servicos()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Analisar meu CV para esta vaga' }))
     const lista = await screen.findByRole('list', { name: 'Requisitos × experiência' })
     const itens = within(lista).getAllByRole('listitem')
-    expect(itens[0]).toHaveTextContent('Power BI')
     expect(itens[0]).toHaveTextContent('Comprovado')
-    expect(itens[0]).toHaveTextContent('Criei painéis em Power BI')
-    expect(itens[1]).toHaveTextContent('Spark')
     expect(itens[1]).toHaveTextContent('Falta')
     expect(itens[1]).not.toHaveTextContent('Usei Spark')
-    expect(s.repoEvidencias.salvar).toHaveBeenCalledWith('v1', expect.any(Array))
   })
 
-  it('sem CV base, avisa e não deixa comparar', async () => {
+  it('sem CV base, avisa e não deixa analisar', async () => {
     render(<Vaga idVaga="v1" {...servicos({ semCv: true })} />)
     expect(await screen.findByText(/Cadastre seu CV base/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Comparar com meu CV' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Analisar meu CV para esta vaga' })).not.toBeInTheDocument()
   })
 
-  it('resultado salvo aparece direto ao abrir', async () => {
+  it('análise salva aparece direto ao abrir', async () => {
     const s = servicos()
     vi.mocked(s.repoEvidencias.carregar).mockResolvedValue([
       { requisito: 'Power BI', obrigatorio: true, status: 'parcial', trechos: [{ secao: 'experiencia', trecho: 'Criei painéis em Power BI' }] },
     ])
+    vi.mocked(s.repoAvaliacoes.carregar).mockResolvedValue(avaliacaoIA)
     render(<Vaga idVaga="v1" {...s} />)
-    const lista = await screen.findByRole('list', { name: 'Requisitos × experiência' })
-    expect(within(lista).getByText('Parcial')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Comparar de novo' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Nota ATS' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Analisar de novo' })).toBeInTheDocument()
   })
 })
