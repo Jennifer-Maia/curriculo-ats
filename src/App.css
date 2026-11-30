@@ -137,3 +137,16 @@ legend { font-weight: 700; padding: 0 0.4rem; }
 .concluir { display: flex; flex-direction: column; gap: 0.5rem; }
 .registrada { font-weight: 600; color: #15803d; margin: 0; }
 .selo-status { background: color-mix(in srgb, var(--primaria) 15%, transparent); color: var(--texto); }
+
+/* Preferências (ticket 7) */
+.formulario { display: flex; flex-direction: column; gap: 0.75rem; }
+fieldset.campo { flex-direction: row; flex-wrap: wrap; gap: 1rem; }
+.campo .opcao input { width: auto; }
+fieldset.campo legend { font-size: 0.9rem; }
+.opcao { display: flex; align-items: center; gap: 0.35rem; }
+.linha-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.aderencia ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.aderencia li { display: flex; gap: 0.5rem; align-items: baseline; }
+.aderencia-combina::before { content: '✓'; color: #15803d; font-weight: 700; }
+.aderencia-nao-combina::before { content: '✗'; color: #b91c1c; font-weight: 700; }
+.aderencia-nao-sei::before { content: '?'; color: #b45309; font-weight: 700; }

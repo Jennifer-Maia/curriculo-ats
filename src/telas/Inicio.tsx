@@ -11,6 +11,7 @@ type Props = {
   aoSair: () => void
   aoAbrirCvBase: () => void
   aoAbrirCandidaturas: () => void
+  aoAbrirPreferencias: () => void
   aoNovaVaga: () => void
   aoAbrirVaga: (id: string) => void
 }
@@ -20,7 +21,7 @@ const RECENTES = 5
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
 
 export default function Inicio(props: Props) {
-  const { usuario, repoVagas, repoCandidaturas, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoNovaVaga, aoAbrirVaga } = props
+  const { usuario, repoVagas, repoCandidaturas, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoAbrirPreferencias, aoNovaVaga, aoAbrirVaga } = props
   const [vagas, setVagas] = useState<VagaResumo[] | null>(null)
   const [erro, setErro] = useState(false)
   const [candidaturas, setCandidaturas] = useState<Candidatura[] | null>(null)
@@ -66,6 +67,10 @@ export default function Inicio(props: Props) {
 
       <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirCvBase}>
         Meu CV base
+      </button>
+
+      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirPreferencias}>
+        Preferências
       </button>
 
       <section aria-labelledby="titulo-candidaturas">

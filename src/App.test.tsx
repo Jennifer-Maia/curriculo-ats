@@ -5,6 +5,7 @@ import App from './App'
 import type { Autenticacao, Usuario } from './auth/autenticacao'
 import type { Servicos } from './servicos'
 import type { VagaResumo } from './dados/vagas'
+import { PREFERENCIAS_VAZIAS } from './dominio/preferencias'
 
 const usuaria: Usuario = { id: 'u-1', email: 'pessoa@exemplo.com', nome: 'Pessoa Teste' }
 
@@ -32,6 +33,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
     evidencias: { carregar: vi.fn().mockResolvedValue([]), salvar: vi.fn() },
     avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn() },
     adaptacoes: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
+    preferencias: { carregar: vi.fn().mockResolvedValue(PREFERENCIAS_VAZIAS), salvar: vi.fn() },
     candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn(), mudarStatus: vi.fn() },
   }
   render(<App servicos={servicos} />)
@@ -109,6 +111,14 @@ describe('App', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Ver todas' }))
     expect(await screen.findByRole('heading', { name: 'Candidaturas' })).toBeInTheDocument()
     expect(servicos.candidaturas.listar).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
+  })
+
+  it('do Início, abre Preferências e volta', async () => {
+    montar(usuaria)
+    await userEvent.click(await screen.findByRole('button', { name: 'Preferências' }))
+    expect(await screen.findByRole('heading', { name: 'Preferências' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
   })

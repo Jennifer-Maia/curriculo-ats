@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { RepositorioPreferencias } from '../dados/preferencias'
+import { PREFERENCIAS_VAZIAS, type Preferencias } from '../dominio/preferencias'
 import { describe, expect, it, vi } from 'vitest'
 import Vaga from './Vaga'
 import type { ClienteIA } from '../ia/cliente'
@@ -39,7 +41,7 @@ const avaliacaoIA: AvaliacaoIA = {
   achados: [{ severidade: 'media', secao: 'resumo', mensagem: 'Resumo genérico demais', trecho: 'Analista de dados.' }],
 }
 
-function servicos(opcoes: { semCv?: boolean } = {}) {
+function servicos(opcoes: { semCv?: boolean; prefs?: Preferencias } = {}) {
   const ia: ClienteIA = {
     chamar: vi.fn(async (acao: string) => {
       if (acao === 'avaliar') return avaliacaoIA
@@ -64,7 +66,11 @@ function servicos(opcoes: { semCv?: boolean } = {}) {
     carregar: vi.fn().mockResolvedValue(null),
     salvar: vi.fn().mockResolvedValue(undefined),
   }
-  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes }
+  const repoPreferencias: RepositorioPreferencias = {
+    carregar: vi.fn().mockResolvedValue(opcoes.prefs ?? PREFERENCIAS_VAZIAS),
+    salvar: vi.fn(),
+  }
+  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias }
 }
 
 describe('Tela Vaga', () => {
@@ -140,5 +146,20 @@ describe('Tela Vaga', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Analisar meu CV para esta vaga' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Adaptar meu CV para esta vaga' }))
     expect(aoAdaptar).toHaveBeenCalled()
+  })
+
+  it('mostra se a vaga combina com minhas preferências', async () => {
+    const prefs: Preferencias = { areasAlvo: ['Dados'], modelos: ['hibrido'], salarioMin: null, salarioMax: null, locais: [] }
+    render(<Vaga idVaga="v1" {...servicos({ prefs })} />)
+    const secao = await screen.findByRole('region', { name: /Combina com você/ })
+    expect(secao).toHaveTextContent('1 de 2')
+    expect(secao).toHaveTextContent('Remoto')
+    expect(secao).toHaveTextContent('Dados')
+  })
+
+  it('sem preferências salvas, não mostra a seção', async () => {
+    render(<Vaga idVaga="v1" {...servicos()} />)
+    await screen.findByRole('heading', { name: 'Analista de Dados' })
+    expect(screen.queryByRole('region', { name: /Combina com você/ })).not.toBeInTheDocument()
   })
 })
