@@ -5,7 +5,7 @@ Base: [spec 0001](0001-mvp.md). Cada ticket é pequeno, testável e vira uma iss
 
 | # | Ticket | Depende de | CA |
 |---|---|---|---|
-| 1 | **Esqueleto**: Vite + React + TS, PWA instalável, testes (Vitest) e CI; deploy no Cloudflare Pages | — | — |
+| 1 | **Esqueleto**: Vite + React + TS, PWA instalável, testes (Vitest) e CI; deploy no Cloudflare (Workers) | — | — |
 | 2 | **Checagem de build "sem chave"**: o build falha se achar padrão de chave de IA no bundle | 1 | 7 |
 | 3 | **Supabase + login Google**: projeto, tela Entrar, sessão; tabelas da spec com RLS (migrations) | 1 | — |
 | 4 | **Edge Function base**: interface `gerar(prompt, esquema)`, validação por esquema, só usuário logado, limite diário. Testes com provedor falso | 3 | — |

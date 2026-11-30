@@ -11,7 +11,7 @@ Data: 2026-11-28 · Status: aceita (stack do front pode ser revista)
 | IA | **Função no servidor** (Supabase Edge Function) guarda a chave | Chave nunca vai para o navegador |
 | Provedor de IA | **Trocável**: uma interface única; começa com Claude | Poder trocar por custo/qualidade sem reescrever |
 | Front | React + TypeScript + Vite, PWA (sugestão do Claude) | Instalável pelo Chrome no Android; ecossistema grande |
-| Hospedagem do front | **Cloudflare Pages** | Grátis e sem limite de banda |
+| Hospedagem do front | **Cloudflare Workers** (site estático; era Pages, ver nota abaixo) | Grátis e sem limite de banda |
 
 ## "REA" no pedido original
 
@@ -23,3 +23,10 @@ textos nem visual** (licença PolyForm Noncommercial / direitos do JobStep).
 
 - Precisa de projeto Supabase (grátis) e chave de IA guardada como segredo da função.
 - Toda chamada de IA passa pela função, que também valida a regra "nunca inventar".
+
+## Nota de 2026-11-30 — Workers em vez de Pages
+
+O Cloudflare hoje cria projetos novos como **Workers com arquivos estáticos**; não há conversão para Pages.
+Para nós dá no mesmo (grátis, sem limite, deploy a cada push na `main`, prévia por PR). Única diferença:
+quando houver telas com endereço próprio (ex.: `/vaga/123`), o Worker precisa de `wrangler.jsonc` com
+`not_found_handling: "single-page-application"`. As variáveis `VITE_*` ficam em Settings → **Build**.
