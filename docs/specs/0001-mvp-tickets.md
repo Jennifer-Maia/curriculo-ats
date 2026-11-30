@@ -23,6 +23,11 @@ Base: [spec 0001](0001-mvp.md). Cada ticket é pequeno, testável e vira uma iss
 | 16 | **Início**: botão Nova vaga + candidaturas recentes com status e nota | 15 | — |
 | 17 | **Requisitos × experiência**: `ligar-requisitos` liga cada requisito a trechos do CV base; código confere que o trecho existe (senão descarta); status comprovado/parcial/falta | 5, 8 | 8 |
 
+## Situação (2026-11-30)
+
+Todos os 17 tickets estão na `main` (último: PR #41). Depois do MVP veio a spec
+[0002 — Melhorar CV base](0002-melhorar-cv-base.md) (issue #31, PR #42).
+
 ## Ordem sugerida
 
 1 → 2 → 3 → 4 → 5 → 12 (núcleo de honestidade cedo) → 8 → 17 → 10 → 11 → 13 → 15 → 14 → 9 → 6 → 7 → 16.
