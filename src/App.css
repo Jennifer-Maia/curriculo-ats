@@ -136,3 +136,4 @@ legend { font-weight: 700; padding: 0 0.4rem; }
 .status-candidatura select { flex: 1; padding: 0.4rem; font-size: 1rem; }
 .concluir { display: flex; flex-direction: column; gap: 0.5rem; }
 .registrada { font-weight: 600; color: #15803d; margin: 0; }
+.selo-status { background: color-mix(in srgb, var(--primaria) 15%, transparent); color: var(--texto); }

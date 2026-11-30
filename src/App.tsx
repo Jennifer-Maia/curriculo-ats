@@ -70,6 +70,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
         <Inicio
           usuario={sessao.usuario}
           repoVagas={vagas}
+          repoCandidaturas={candidaturas}
           aoSair={() => void auth.sair().catch(() => {})}
           aoAbrirCvBase={() => setTela({ nome: 'cv-base' })}
           aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}
