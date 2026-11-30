@@ -1,0 +1,121 @@
+/**
+ * Adaptar o CV a uma vaga (ticket 13). A IA propõe; este código decide o que pode ser mostrado:
+ * - o "antes" sempre sai do CV base (nunca da IA);
+ * - toda sugestão passa pela checagem "nunca inventar" (ticket 12): número, ferramenta, empresa ou
+ *   habilidade que não existe no CV base → estado "bloqueada", com a lista do que faltou;
+ * - só aceitas e editadas entram no CV adaptado.
+ */
+import { textoDoCv } from './nota-regras'
+import { checarSugestao } from './nunca-inventar'
+import { contemTermo } from './texto'
+import type { AlvoSugestao, Cv, SugestaoIA, SugestaoPlanaIA } from './tipos'
+
+export type EstadoSugestao = 'pendente' | 'aceita' | 'editada' | 'recusada' | 'bloqueada'
+export type SecaoSugestao = 'resumo' | 'experiencia' | 'habilidades'
+
+export type Sugestao = {
+  /** Id no banco (existe depois de salva). */
+  id?: string
+  alvo: AlvoSugestao
+  secao: SecaoSugestao
+  antes: string
+  depois: string
+  motivo: string
+  ganho: number
+  estado: EstadoSugestao
+  /** Fatos que não existem no CV base (quando bloqueada). */
+  faltando: string[]
+  /** Texto final quando a pessoa edita. */
+  editado?: string
+}
+
+const SECAO: Record<AlvoSugestao['tipo'], SecaoSugestao> = {
+  resumo: 'resumo',
+  bullet: 'experiencia',
+  habilidades: 'habilidades',
+}
+
+const itens = (texto: string) => texto.split('\n').map((x) => x.trim()).filter(Boolean)
+
+function antesDe(cv: Cv, alvo: AlvoSugestao): string | null {
+  switch (alvo.tipo) {
+    case 'resumo':
+      return cv.resumo
+    case 'bullet':
+      return cv.experiencias[alvo.experiencia]?.bullets[alvo.bullet] ?? null
+    case 'habilidades':
+      return cv.habilidades.join('\n')
+  }
+}
+
+/** @param textoOriginal texto importado do CV (também conta como fonte de fatos). */
+export function prepararSugestoes(cv: Cv, textoOriginal: string, brutas: SugestaoIA[]): Sugestao[] {
+  const base = `${textoDoCv(cv)}\n${textoOriginal}`
+  const resultado: Sugestao[] = []
+
+  for (const s of brutas) {
+    const antes = antesDe(cv, s.alvo)
+    if (antes === null) continue
+    const depois = s.alvo.tipo === 'habilidades' ? itens(s.depois).join('\n') : s.depois.trim()
+    if (!depois || depois === antes.trim()) continue
+
+    const faltando =
+      s.alvo.tipo === 'habilidades'
+        ? itens(depois).filter((h) => !contemTermo(base, h))
+        : checarSugestao(base, depois).faltando.map((f) => f.valor)
+
+    resultado.push({
+      alvo: s.alvo,
+      secao: SECAO[s.alvo.tipo],
+      antes,
+      depois,
+      motivo: s.motivo,
+      ganho: Math.max(0, Math.round(s.ganho)),
+      estado: faltando.length > 0 ? 'bloqueada' : 'pendente',
+      faltando,
+    })
+  }
+  return resultado
+}
+
+/** Texto que vale para a sugestão (editado tem prioridade). */
+export const textoFinal = (s: Sugestao) => (s.estado === 'editada' && s.editado !== undefined ? s.editado : s.depois)
+
+/** CV adaptado: o base com as sugestões aceitas/editadas aplicadas (não altera o original). */
+export function aplicarSugestoes(cv: Cv, sugestoes: Sugestao[]): Cv {
+  const novo: Cv = structuredClone(cv)
+  for (const s of sugestoes) {
+    if (s.estado !== 'aceita' && s.estado !== 'editada') continue
+    const texto = textoFinal(s)
+    switch (s.alvo.tipo) {
+      case 'resumo':
+        novo.resumo = texto
+        break
+      case 'bullet':
+        novo.experiencias[s.alvo.experiencia].bullets[s.alvo.bullet] = texto
+        break
+      case 'habilidades':
+        novo.habilidades = itens(texto)
+        break
+    }
+  }
+  return novo
+}
+
+const RESOLVIDA: EstadoSugestao[] = ['aceita', 'editada', 'recusada']
+const ORDEM: SecaoSugestao[] = ['resumo', 'experiencia', 'habilidades']
+
+/** "Experiência: 2 de 4 resolvidas", na ordem do CV. Bloqueada conta como não resolvida. */
+export function progressoPorSecao(sugestoes: Sugestao[]) {
+  return ORDEM.map((secao) => {
+    const daSecao = sugestoes.filter((s) => s.secao === secao)
+    return { secao, resolvidas: daSecao.filter((s) => RESOLVIDA.includes(s.estado)).length, total: daSecao.length }
+  }).filter((p) => p.total > 0)
+}
+
+/** Converte o formato plano da IA para o formato com alvo. */
+export function daIA(p: SugestaoPlanaIA): SugestaoIA {
+  const alvo: AlvoSugestao =
+    p.tipo === 'bullet' ? { tipo: 'bullet', experiencia: p.experiencia, bullet: p.bullet } : { tipo: p.tipo }
+  return { alvo, depois: p.depois, motivo: p.motivo, ganho: p.ganho }
+}

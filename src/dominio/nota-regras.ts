@@ -52,7 +52,8 @@ const NOMES: Record<IdRegra, string> = {
   formato: 'Formato simples',
 }
 
-function textoDoCv(cv: Cv): string {
+/** Todo o texto do CV numa string (para buscas e checagens). */
+export function textoDoCv(cv: Cv): string {
   const { contato: c } = cv
   return [
     c.nome, c.email, c.telefone, c.local, c.linkedin ?? '',

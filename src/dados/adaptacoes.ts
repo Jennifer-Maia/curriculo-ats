@@ -1,0 +1,102 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { SecaoSugestao, Sugestao } from '../dominio/adaptar'
+import type { Cv } from '../dominio/tipos'
+
+/** Versão do CV adaptada para uma vaga, com as sugestões e o que a pessoa decidiu em cada uma. */
+export type Adaptacao = { idVersao: string; sugestoes: Sugestao[] }
+
+export interface RepositorioAdaptacoes {
+  /** A adaptação mais recente da vaga, se houver. */
+  carregar(idVaga: string): Promise<Adaptacao | null>
+  /** Cria uma versão nova com as sugestões geradas. */
+  criar(idVaga: string, sugestoes: Sugestao[], cvAdaptado: Cv, nota: number): Promise<Adaptacao>
+  /** Grava a decisão numa sugestão e o CV adaptado resultante. */
+  atualizar(idVersao: string, sugestao: Sugestao, cvAdaptado: Cv, nota: number): Promise<void>
+}
+
+type LinhaSugestao = {
+  id: string
+  secao: SecaoSugestao
+  alvo: Sugestao['alvo']
+  antes: string
+  depois: string
+  motivo: string | null
+  ganho: number
+  estado: Sugestao['estado']
+  faltando: string[]
+  editado: string | null
+}
+
+const paraSugestao = (l: LinhaSugestao): Sugestao => ({
+  id: l.id,
+  secao: l.secao,
+  alvo: l.alvo,
+  antes: l.antes,
+  depois: l.depois,
+  motivo: l.motivo ?? '',
+  ganho: l.ganho,
+  estado: l.estado,
+  faltando: l.faltando,
+  ...(l.editado !== null ? { editado: l.editado } : {}),
+})
+
+export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): RepositorioAdaptacoes {
+  return {
+    async carregar(idVaga) {
+      const versao = await supabase
+        .from('cv_versoes')
+        .select('id')
+        .eq('vaga_id', idVaga)
+        .order('criado_em', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (versao.error) throw versao.error
+      if (!versao.data) return null
+      const { data, error } = await supabase
+        .from('sugestoes')
+        .select('id, secao, alvo, antes, depois, motivo, ganho, estado, faltando, editado')
+        .eq('versao_id', versao.data.id)
+        .order('ordem')
+      if (error) throw error
+      return { idVersao: versao.data.id, sugestoes: (data as LinhaSugestao[]).map(paraSugestao) }
+    },
+    async criar(idVaga, sugestoes, cvAdaptado, nota) {
+      const versao = await supabase
+        .from('cv_versoes')
+        .insert({ vaga_id: idVaga, conteudo: cvAdaptado, nota_ats: nota })
+        .select('id')
+        .single()
+      if (versao.error) throw versao.error
+      const { data, error } = await supabase
+        .from('sugestoes')
+        .insert(
+          sugestoes.map((s, ordem) => ({
+            versao_id: versao.data.id,
+            ordem,
+            secao: s.secao,
+            alvo: s.alvo,
+            item: s.alvo.tipo,
+            antes: s.antes,
+            depois: s.depois,
+            motivo: s.motivo,
+            ganho: s.ganho,
+            estado: s.estado,
+            faltando: s.faltando,
+          })),
+        )
+        .select('id, secao, alvo, antes, depois, motivo, ganho, estado, faltando, editado, ordem')
+      if (error) throw error
+      const linhas = ((data ?? []) as (LinhaSugestao & { ordem: number })[]).sort((a, b) => a.ordem - b.ordem)
+      return { idVersao: versao.data.id, sugestoes: linhas.map(paraSugestao) }
+    },
+    async atualizar(idVersao, s, cvAdaptado, nota) {
+      if (!s.id) throw new Error('Sugestão sem id')
+      const [sug, versao] = await Promise.all([
+        supabase.from('sugestoes').update({ estado: s.estado, editado: s.editado ?? null }).eq('id', s.id),
+        supabase.from('cv_versoes').update({ conteudo: cvAdaptado, nota_ats: nota }).eq('id', idVersao),
+      ])
+      if (sug.error) throw sug.error
+      if (versao.error) throw versao.error
+    },
+  }
+}

@@ -61,3 +61,22 @@ export type SecaoCv = 'contato' | 'resumo' | 'experiencia' | 'formacao' | 'habil
 export type AchadoIA = { severidade: 'alta' | 'media' | 'baixa'; secao: SecaoCv; mensagem: string; trecho: string }
 /** Parte da nota que vem da IA (40%). */
 export type AvaliacaoIA = { nota: number; resumo: string; achados: AchadoIA[] }
+
+/** Item do CV que uma sugestão muda. */
+export type AlvoSugestao =
+  | { tipo: 'resumo' }
+  | { tipo: 'bullet'; experiencia: number; bullet: number }
+  | { tipo: 'habilidades' }
+
+/** Sugestão como a IA devolve (ação sugerir). Em habilidades, `depois` tem um item por linha. */
+export type SugestaoIA = { alvo: AlvoSugestao; depois: string; motivo: string; ganho: number }
+
+/** Formato plano que a IA devolve em sugerir (índices = -1 quando não se aplicam). */
+export type SugestaoPlanaIA = {
+  tipo: 'resumo' | 'bullet' | 'habilidades'
+  experiencia: number
+  bullet: number
+  depois: string
+  motivo: string
+  ganho: number
+}

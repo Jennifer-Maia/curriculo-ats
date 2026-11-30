@@ -104,3 +104,22 @@ legend { font-weight: 700; padding: 0 0.4rem; }
 .severidade-alta { background: color-mix(in srgb, #dc2626 15%, transparent); color: #b91c1c; }
 .severidade-media { background: color-mix(in srgb, #f59e0b 22%, transparent); color: #b45309; }
 .severidade-baixa { background: color-mix(in srgb, #64748b 18%, transparent); color: var(--texto-suave); }
+.botao-destaque { background: #15803d; }
+.progresso { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; }
+.progresso .selo { background: color-mix(in srgb, var(--primaria) 15%, transparent); color: var(--texto); }
+.sugestao { border: 1px solid color-mix(in srgb, var(--texto-suave) 40%, transparent); border-radius: 0.9rem; padding: 0.85rem 1rem; margin-bottom: 0.9rem; }
+.sugestao-aceita, .sugestao-editada { border-color: #16a34a; }
+.sugestao-recusada { opacity: 0.6; }
+.sugestao-bloqueada { border-color: #d97706; }
+.sugestao-topo { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem; color: var(--texto-suave); }
+.ganho { font-weight: 700; color: #15803d; white-space: nowrap; }
+.diff p { margin: 0.4rem 0; padding: 0.45rem 0.6rem; border-radius: 0.5rem; white-space: pre-line; }
+.diff .antes { background: color-mix(in srgb, #dc2626 9%, transparent); text-decoration: line-through; color: var(--texto-suave); }
+.diff .depois { background: color-mix(in srgb, #16a34a 12%, transparent); }
+.motivo { font-size: 0.9rem; color: var(--texto-suave); margin: 0.25rem 0; }
+.aviso-bloqueio { background: color-mix(in srgb, #f59e0b 15%, transparent); border-radius: 0.5rem; padding: 0.45rem 0.6rem; font-size: 0.9rem; }
+.acoes-sugestao { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.acoes-sugestao .botao-principal { padding: 0.5rem 1rem; }
+.estado { font-weight: 700; color: var(--texto-suave); }
+.previa { border: 1px dashed var(--texto-suave); border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.previa summary { font-weight: 700; cursor: pointer; }

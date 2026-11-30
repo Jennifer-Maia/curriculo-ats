@@ -1,0 +1,169 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import Adaptar from './Adaptar'
+import type { ClienteIA } from '../ia/cliente'
+import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
+import type { RepositorioCv } from '../dados/cv-base'
+import type { RepositorioEvidencias } from '../dados/evidencias'
+import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
+import type { Adaptacao, RepositorioAdaptacoes } from '../dados/adaptacoes'
+import type { Cv, SugestaoPlanaIA } from '../dominio/tipos'
+import type { Sugestao } from '../dominio/adaptar'
+
+const cv: Cv = {
+  contato: { nome: 'Ana', email: 'ana@ex.com', telefone: '1', local: 'SP' },
+  resumo: 'Analista de dados com Python.',
+  experiencias: [
+    { cargo: 'Analista', empresa: 'X', inicio: '2021-03', fim: null, bullets: ['Cargas com Python', 'Painéis para 3 áreas'] },
+  ],
+  formacao: [{ curso: 'SI', instituicao: 'USP' }],
+  habilidades: ['SQL', 'Python'],
+}
+
+const vaga: VagaSalva = {
+  id: 'v1',
+  criadoEm: '2026-11-30T10:00:00Z',
+  cargo: 'Engenheiro de Dados',
+  empresa: 'Y',
+  modelo: null,
+  obrigatorios: ['Python', 'dbt'],
+  desejaveis: [],
+  palavrasChave: ['pipelines'],
+  valores: [],
+  texto: '',
+  link: '',
+}
+
+const planas: SugestaoPlanaIA[] = [
+  { tipo: 'bullet', experiencia: 0, bullet: 0, depois: 'Pipelines de carga com Python', motivo: 'Palavra-chave "pipelines"', ganho: 4 },
+  { tipo: 'bullet', experiencia: 0, bullet: 1, depois: 'Painéis no Tableau para 3 áreas', motivo: 'inventou', ganho: 2 },
+]
+
+function servicos(salva: Adaptacao | null = null) {
+  const ia: ClienteIA = { chamar: vi.fn().mockResolvedValue({ sugestoes: planas }) }
+  const repoVagas = { obter: vi.fn().mockResolvedValue(vaga) } as unknown as RepositorioVagas
+  const repoCv: RepositorioCv = {
+    carregar: vi.fn().mockResolvedValue({ cv, textoOriginal: '', atualizadoEm: '' }),
+    salvar: vi.fn(),
+  }
+  const repoEvidencias: RepositorioEvidencias = {
+    carregar: vi.fn().mockResolvedValue([
+      { requisito: 'Python', obrigatorio: true, status: 'comprovado', trechos: [{ secao: 'experiencia', trecho: 'Cargas com Python' }] },
+      { requisito: 'dbt', obrigatorio: true, status: 'falta', trechos: [] },
+    ]),
+    salvar: vi.fn(),
+  }
+  const repoAvaliacoes: RepositorioAvaliacoes = {
+    carregar: vi.fn().mockResolvedValue({ nota: 60, resumo: '', achados: [] }),
+    salvar: vi.fn(),
+  }
+  const repoAdaptacoes: RepositorioAdaptacoes = {
+    carregar: vi.fn().mockResolvedValue(salva),
+    criar: vi.fn(async (_id, sugestoes) => ({
+      idVersao: 'ver1',
+      sugestoes: sugestoes.map((s: Sugestao, i: number) => ({ ...s, id: `s${i}` })),
+    })),
+    atualizar: vi.fn().mockResolvedValue(undefined),
+  }
+  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes }
+}
+
+async function gerar(s: ReturnType<typeof servicos>) {
+  render(<Adaptar idVaga="v1" {...s} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Gerar sugestões' }))
+  return screen.findAllByRole('article')
+}
+
+describe('Tela Adaptar', () => {
+  it('gera sugestões com comprovados e faltas, e salva a versão', async () => {
+    const s = servicos()
+    await gerar(s)
+    expect(s.ia.chamar).toHaveBeenCalledWith('sugerir', {
+      cv,
+      vaga: { cargo: 'Engenheiro de Dados', obrigatorios: ['Python', 'dbt'], desejaveis: [], palavrasChave: ['pipelines'] },
+      comprovados: [{ requisito: 'Python', trechos: ['Cargas com Python'] }],
+      faltas: ['dbt'],
+    })
+    expect(s.repoAdaptacoes.criar).toHaveBeenCalled()
+  })
+
+  it('mostra antes e depois de cada sugestão', async () => {
+    const [primeira] = await gerar(servicos())
+    expect(within(primeira).getByText('Cargas com Python')).toBeInTheDocument()
+    expect(within(primeira).getByText('Pipelines de carga com Python')).toBeInTheDocument()
+    expect(within(primeira).getByText(/Palavra-chave "pipelines"/)).toBeInTheDocument()
+  })
+
+  it('sugestão com fato que não está no CV aparece bloqueada, dizendo o que faltou', async () => {
+    const [, segunda] = await gerar(servicos())
+    expect(within(segunda).getByText(/Precisa de confirmação/)).toHaveTextContent('Tableau')
+    expect(within(segunda).queryByRole('button', { name: 'Aceitar' })).not.toBeInTheDocument()
+  })
+
+  it('aceitar atualiza progresso, salva a decisão e muda a prévia', async () => {
+    const s = servicos()
+    const [primeira] = await gerar(s)
+    expect(screen.getByText('Experiência: 0 de 2')).toBeInTheDocument()
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
+    expect(screen.getByText('Experiência: 1 de 2')).toBeInTheDocument()
+    expect(s.repoAdaptacoes.atualizar).toHaveBeenCalledWith(
+      'ver1',
+      expect.objectContaining({ id: 's0', estado: 'aceita' }),
+      expect.objectContaining({ experiencias: [expect.objectContaining({ bullets: ['Pipelines de carga com Python', 'Painéis para 3 áreas'] })] }),
+      expect.any(Number),
+    )
+  })
+
+  it('editar grava o texto da pessoa', async () => {
+    const s = servicos()
+    const [primeira] = await gerar(s)
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Editar' }))
+    const caixa = within(primeira).getByLabelText('Seu texto')
+    await userEvent.clear(caixa)
+    await userEvent.type(caixa, 'Pipelines em Python')
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Salvar edição' }))
+    expect(s.repoAdaptacoes.atualizar).toHaveBeenCalledWith(
+      'ver1',
+      expect.objectContaining({ estado: 'editada', editado: 'Pipelines em Python' }),
+      expect.anything(),
+      expect.any(Number),
+    )
+  })
+
+  it('recusar conta como resolvida', async () => {
+    const [primeira] = await gerar(servicos())
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Recusar' }))
+    expect(screen.getByText('Experiência: 1 de 2')).toBeInTheDocument()
+  })
+
+  it('adaptação salva aparece direto ao abrir', async () => {
+    const salva: Adaptacao = {
+      idVersao: 'ver1',
+      sugestoes: [
+        {
+          id: 's0',
+          alvo: { tipo: 'resumo' },
+          secao: 'resumo',
+          antes: cv.resumo,
+          depois: 'Engenheira de dados com Python.',
+          motivo: 'Título da vaga',
+          ganho: 3,
+          estado: 'aceita',
+          faltando: [],
+        },
+      ],
+    }
+    render(<Adaptar idVaga="v1" {...servicos(salva)} />)
+    expect(await screen.findByText('Resumo: 1 de 1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gerar sugestões de novo' })).toBeInTheDocument()
+  })
+
+  it('sem análise da vaga, pede para analisar antes', async () => {
+    const s = servicos()
+    vi.mocked(s.repoEvidencias.carregar).mockResolvedValue([])
+    vi.mocked(s.repoAvaliacoes.carregar).mockResolvedValue(null)
+    render(<Adaptar idVaga="v1" {...s} />)
+    expect(await screen.findByText(/Analise a vaga primeiro/)).toBeInTheDocument()
+  })
+})
