@@ -209,4 +209,34 @@ describe('Tela Adaptar', () => {
     expect(await screen.findByText(/Candidatura registrada em 30\/11\/2026 · Entrevista/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Registrar candidatura' })).not.toBeInTheDocument()
   })
+
+  it('baixa o PDF com o CV adaptado (só as mudanças aceitas)', async () => {
+    const s = servicos()
+    const exportarPdf = vi.fn().mockResolvedValue(undefined)
+    render(<Adaptar idVaga="v1" {...s} exportarPdf={exportarPdf} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Gerar sugestões' }))
+    const [primeira] = await screen.findAllByRole('article')
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }))
+    expect(exportarPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        experiencias: [expect.objectContaining({ bullets: ['Pipelines de carga com Python', 'Painéis para 3 áreas'] })],
+      }),
+      'CV - Ana - Y.pdf',
+    )
+  })
+
+  it('sem adaptação, o PDF sai com o CV base', async () => {
+    const exportarPdf = vi.fn().mockResolvedValue(undefined)
+    render(<Adaptar idVaga="v1" {...servicos()} exportarPdf={exportarPdf} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Baixar PDF' }))
+    expect(exportarPdf).toHaveBeenCalledWith(cv, 'CV - Ana - Y.pdf')
+  })
+
+  it('se o PDF falhar, avisa', async () => {
+    const exportarPdf = vi.fn().mockRejectedValue(new Error('x'))
+    render(<Adaptar idVaga="v1" {...servicos()} exportarPdf={exportarPdf} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Baixar PDF' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/PDF/)
+  })
 })
