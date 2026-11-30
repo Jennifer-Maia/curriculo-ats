@@ -16,6 +16,8 @@ import {
   type Sugestao,
 } from '../dominio/adaptar'
 import { montarAnalise } from '../dominio/analise'
+import { nomeArquivoPdf } from '../dominio/cv-classico'
+import { baixarPdfCv } from '../pdf/baixar'
 import type { RequisitoConferido } from '../dominio/requisitos'
 import type { AvaliacaoIA, Cv, SugestaoPlanaIA } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
@@ -29,6 +31,8 @@ type Props = {
   repoAvaliacoes: RepositorioAvaliacoes
   repoAdaptacoes: RepositorioAdaptacoes
   repoCandidaturas: RepositorioCandidaturas
+  /** Gera e baixa o PDF (nos testes, uma versão falsa). */
+  exportarPdf?: (cv: Cv, nomeArquivo: string) => Promise<void>
   aoVoltar?: () => void
 }
 
@@ -139,9 +143,11 @@ function CartaoSugestao(props: { cv: Cv; s: Sugestao; aoMudar: (s: Sugestao) => 
 
 export default function Adaptar(props: Props) {
   const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, aoVoltar } = props
+  const exportarPdf = props.exportarPdf ?? baixarPdfCv
   const [dados, setDados] = useState<Dados | null>(null)
   const [gerando, setGerando] = useState(false)
   const [registrando, setRegistrando] = useState(false)
+  const [exportando, setExportando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
@@ -229,6 +235,20 @@ export default function Adaptar(props: Props) {
       await repoAdaptacoes.atualizar(adaptacao.idVersao, nova, cvAdaptado, nota)
     } catch {
       setErro('Não deu para salvar sua decisão. Confira a conexão; ela some se você sair da tela.')
+    }
+  }
+
+  async function baixarPdf() {
+    if (!dados?.cv) return
+    setErro(null)
+    setExportando(true)
+    try {
+      const cvFinal = aplicarSugestoes(dados.cv, dados.adaptacao?.sugestoes ?? [])
+      await exportarPdf(cvFinal, nomeArquivoPdf(cvFinal.contato.nome, dados.vaga?.empresa ?? ''))
+    } catch {
+      setErro('Não deu para gerar o PDF. Tente de novo.')
+    } finally {
+      setExportando(false)
     }
   }
 
@@ -340,7 +360,10 @@ export default function Adaptar(props: Props) {
             </details>
           )}
 
-          <section className="concluir" aria-label="Candidatura">
+          <section className="concluir" aria-label="Concluir">
+            <button type="button" className="botao-secundario botao-largo" onClick={baixarPdf} disabled={exportando}>
+              {exportando ? 'Gerando PDF…' : 'Baixar PDF'}
+            </button>
             {candidatura ? (
               <p className="registrada">
                 ✓ Candidatura registrada em {dataBR(candidatura.data)} · {ROTULO_STATUS[candidatura.status]}
