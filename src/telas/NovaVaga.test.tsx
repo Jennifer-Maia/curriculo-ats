@@ -84,4 +84,12 @@ describe('Nova vaga', () => {
     await colarELer()
     expect(await screen.findByRole('alert')).toHaveTextContent('sobrecarregada')
   })
+
+  it('veio só o link pelo Compartilhar: pede para colar a descrição', () => {
+    const { ia, repo } = servicos()
+    render(<NovaVaga ia={ia} repo={repo} aoSalvar={vi.fn()} linkInicial="https://www.linkedin.com/jobs/view/1" />)
+    expect(screen.getByText(/só o link/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Abrir a vaga/ })).toHaveAttribute('href', 'https://www.linkedin.com/jobs/view/1')
+    expect(screen.getByLabelText('Link da vaga (opcional)')).toHaveValue('https://www.linkedin.com/jobs/view/1')
+  })
 })

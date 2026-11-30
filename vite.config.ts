@@ -16,6 +16,12 @@ export default defineConfig({
         lang: 'pt-BR',
         start_url: '/',
         display: 'standalone',
+        // Aparece no "Compartilhar" do Android (app instalado): abre "/?title=…&text=…&url=…".
+        share_target: {
+          action: '/',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
         background_color: '#ffffff',
         theme_color: '#1e3a8a',
         icons: [
