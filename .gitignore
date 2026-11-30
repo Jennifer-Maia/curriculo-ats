@@ -21,3 +21,7 @@ coverage/
 # Testes / PWA
 *.local
 dev-dist/
+
+# Supabase CLI (arquivos locais)
+supabase/.temp/
+supabase/.branches/

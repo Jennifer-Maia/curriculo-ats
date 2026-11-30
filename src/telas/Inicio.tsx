@@ -1,8 +1,8 @@
 import type { Usuario } from '../auth/autenticacao'
 
-type Props = { usuario: Usuario; aoSair: () => void }
+type Props = { usuario: Usuario; aoSair: () => void; aoAbrirCvBase: () => void }
 
-export default function Inicio({ usuario, aoSair }: Props) {
+export default function Inicio({ usuario, aoSair, aoAbrirCvBase }: Props) {
   return (
     <main className="pagina">
       <header className="topo">
@@ -17,6 +17,10 @@ export default function Inicio({ usuario, aoSair }: Props) {
 
       <button type="button" className="botao-principal" disabled title="Em breve">
         Nova vaga
+      </button>
+
+      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirCvBase}>
+        Meu CV base
       </button>
 
       <section aria-labelledby="titulo-candidaturas">
