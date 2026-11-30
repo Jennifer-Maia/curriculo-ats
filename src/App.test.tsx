@@ -1,16 +1,73 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import App from './App'
+import type { Autenticacao, Usuario } from './auth/autenticacao'
+
+const usuaria: Usuario = { id: 'u-1', email: 'pessoa@exemplo.com', nome: 'Pessoa Teste' }
+
+function authFalsa(inicial: Usuario | null, extra: Partial<Autenticacao> = {}) {
+  let ouvinte: ((u: Usuario | null) => void) | undefined
+  const auth: Autenticacao = {
+    sessaoAtual: vi.fn().mockResolvedValue(inicial),
+    aoMudar: vi.fn((cb) => {
+      ouvinte = cb
+      return () => {}
+    }),
+    entrarComGoogle: vi.fn().mockResolvedValue(undefined),
+    sair: vi.fn().mockResolvedValue(undefined),
+    ...extra,
+  }
+  return { auth, emitir: (u: Usuario | null) => ouvinte?.(u) }
+}
 
 describe('App', () => {
-  it('mostra o nome do app e o botão de nova vaga', () => {
-    render(<App />)
-    expect(screen.getByRole('heading', { name: 'Currículo ATS' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
+  it('sem login, mostra a tela Entrar com o botão do Google', async () => {
+    const { auth } = authFalsa(null)
+    render(<App auth={auth} />)
+    expect(await screen.findByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Nova vaga' })).not.toBeInTheDocument()
   })
 
-  it('mostra estado vazio quando não há candidaturas', () => {
-    render(<App />)
+  it('clicar em Entrar com Google chama o login', async () => {
+    const { auth } = authFalsa(null)
+    render(<App auth={auth} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Entrar com Google' }))
+    expect(auth.entrarComGoogle).toHaveBeenCalled()
+  })
+
+  it('se o login falhar, mostra um aviso', async () => {
+    const { auth } = authFalsa(null, {
+      entrarComGoogle: vi.fn().mockRejectedValue(new Error('falhou')),
+    })
+    render(<App auth={auth} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Entrar com Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para entrar')
+  })
+
+  it('com login, mostra o Início com nome do app, Nova vaga e estado vazio', async () => {
+    const { auth } = authFalsa(usuaria)
+    render(<App auth={auth} />)
+    expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Currículo ATS' })).toBeInTheDocument()
     expect(screen.getByText('Nenhuma candidatura ainda.')).toBeInTheDocument()
+    expect(screen.getByText(/Pessoa Teste/)).toBeInTheDocument()
+  })
+
+  it('Sair chama o logout e volta para Entrar', async () => {
+    const { auth, emitir } = authFalsa(usuaria)
+    render(<App auth={auth} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }))
+    expect(auth.sair).toHaveBeenCalled()
+    emitir(null)
+    expect(await screen.findByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+  })
+
+  it('ao voltar do Google, a mudança de sessão leva para o Início', async () => {
+    const { auth, emitir } = authFalsa(null)
+    render(<App auth={auth} />)
+    await screen.findByRole('button', { name: 'Entrar com Google' })
+    emitir(usuaria)
+    expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
   })
 })
