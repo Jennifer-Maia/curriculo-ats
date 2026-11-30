@@ -1,14 +1,33 @@
+import { useEffect, useState } from 'react'
 import type { Usuario } from '../auth/autenticacao'
+import type { RepositorioVagas, VagaResumo } from '../dados/vagas'
 
 type Props = {
   usuario: Usuario
-  aviso?: string | null
+  repoVagas: RepositorioVagas
   aoSair: () => void
   aoAbrirCvBase: () => void
   aoNovaVaga: () => void
+  aoAbrirVaga: (id: string) => void
 }
 
-export default function Inicio({ usuario, aviso, aoSair, aoAbrirCvBase, aoNovaVaga }: Props) {
+const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
+
+export default function Inicio({ usuario, repoVagas, aoSair, aoAbrirCvBase, aoNovaVaga, aoAbrirVaga }: Props) {
+  const [vagas, setVagas] = useState<VagaResumo[] | null>(null)
+  const [erro, setErro] = useState(false)
+
+  useEffect(() => {
+    let ativo = true
+    repoVagas
+      .listar()
+      .then((v) => ativo && setVagas(v))
+      .catch(() => ativo && setErro(true))
+    return () => {
+      ativo = false
+    }
+  }, [repoVagas])
+
   return (
     <main className="pagina">
       <header className="topo">
@@ -21,8 +40,6 @@ export default function Inicio({ usuario, aviso, aoSair, aoAbrirCvBase, aoNovaVa
         <p className="subtitulo">Olá, {usuario.nome ?? usuario.email ?? 'você'}.</p>
       </header>
 
-      {aviso && <p className="sucesso">{aviso}</p>}
-
       <button type="button" className="botao-principal" onClick={aoNovaVaga}>
         Nova vaga
       </button>
@@ -31,9 +48,25 @@ export default function Inicio({ usuario, aviso, aoSair, aoAbrirCvBase, aoNovaVa
         Meu CV base
       </button>
 
-      <section aria-labelledby="titulo-candidaturas">
-        <h2 id="titulo-candidaturas">Candidaturas recentes</h2>
-        <p className="vazio">Nenhuma candidatura ainda.</p>
+      <section aria-labelledby="titulo-vagas">
+        <h2 id="titulo-vagas">Minhas vagas</h2>
+        {erro && <p className="erro">Não deu para carregar suas vagas.</p>}
+        {!erro && vagas === null && <p aria-busy="true">Carregando…</p>}
+        {vagas?.length === 0 && <p className="vazio">Nenhuma vaga salva ainda.</p>}
+        {vagas && vagas.length > 0 && (
+          <ul className="lista-vagas">
+            {vagas.map((v) => (
+              <li key={v.id}>
+                <button type="button" className="item-vaga" onClick={() => aoAbrirVaga(v.id)}>
+                  <strong>{v.cargo || 'Vaga sem título'}</strong>
+                  <span>
+                    {v.empresa} · {data(v.criadoEm)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </main>
   )
