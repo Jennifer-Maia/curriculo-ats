@@ -22,6 +22,15 @@ npm test           # testes (Vitest)
 npm run build      # gera dist/ (PWA instalável)
 ```
 
+## IA (Edge Function `ia`)
+
+Toda chamada de IA passa pela função `supabase/functions/ia` (a chave nunca vai para o navegador).
+Lógica testável em `supabase/functions/_shared/`: login → ação → entrada válida → limite diário →
+Claude → saída validada por esquema.
+
+- Segredo no Supabase (Edge Functions → Secrets): `ANTHROPIC_API_KEY`. Opcionais: `IA_MODELO`, `IA_LIMITE_DIARIO` (padrão 50/dia).
+- Publicar: `npm run deploy:ia -- --project-ref <ref>` (precisa de `npx supabase login` uma vez).
+
 ## Supabase (login e dados)
 
 1. Copie a URL e a chave **publishable** do projeto para `.env.local`:
