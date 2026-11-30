@@ -43,11 +43,12 @@ Claude → saída validada por esquema.
 3. Tabelas: rode os arquivos de `supabase/migrations/` em ordem (SQL Editor do Supabase → colar → Run).
    O teste `scripts/rls.test.ts` garante que toda tabela tem dono (`user_id`) e RLS ligado.
 
-## Publicar (Cloudflare Pages)
+## Publicar (Cloudflare Workers)
 
-No painel do Cloudflare: Workers & Pages → Create → Pages → conectar este repositório.
-Build command: `npm run build` · Output: `dist` · Variáveis: `NODE_VERSION=24`,
-`VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (mesmos valores do `.env.local`).
+O site é um Worker com arquivos estáticos, ligado a este repositório: cada push na `main` publica sozinho.
+Em Settings → **Build** → Variables and secrets: `NODE_VERSION=24`, `VITE_SUPABASE_URL` e
+`VITE_SUPABASE_PUBLISHABLE_KEY` (mesmos valores do `.env.local`). Passo a passo completo do login:
+[docs/guia-login-google.md](docs/guia-login-google.md).
 
 ## Estrutura
 

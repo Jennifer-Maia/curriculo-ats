@@ -26,7 +26,7 @@ export function lerConfigSupabase(env: Record<string, string | undefined>): Conf
   const chave = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
   if (!url || !chave) {
     throw new Error(
-      'Configuração do Supabase faltando: preencha VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no .env.local',
+      'Configuração do Supabase faltando: preencha VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no .env.local (no site publicado: variáveis de build do Cloudflare)',
     )
   }
   return { url, chave }
