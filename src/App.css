@@ -150,3 +150,7 @@ fieldset.campo legend { font-size: 0.9rem; }
 .aderencia-combina::before { content: '✓'; color: #15803d; font-weight: 700; }
 .aderencia-nao-combina::before { content: '✗'; color: #b91c1c; font-weight: 700; }
 .aderencia-nao-sei::before { content: '?'; color: #b45309; font-weight: 700; }
+
+/* Importar arquivo (ticket 6) */
+.escondido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.botao-arquivo { display: block; text-align: center; cursor: pointer; }

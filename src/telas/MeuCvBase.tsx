@@ -5,8 +5,15 @@ import type { Cv } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
 import { limparCv } from '../dominio/limpar-cv'
 import EditorCv from './EditorCv'
+import { ErroImportar, extrairTexto } from '../importar/extrair-texto'
 
-type Props = { ia: ClienteIA; repo: RepositorioCv; aoVoltar?: () => void }
+type Props = {
+  ia: ClienteIA
+  repo: RepositorioCv
+  aoVoltar?: () => void
+  /** Lê o texto de um PDF/DOCX (nos testes, uma versão falsa). */
+  extrair?: (arquivo: File) => Promise<string>
+}
 
 type Etapa = 'carregando' | 'colar' | 'separando' | 'editar'
 
@@ -14,7 +21,9 @@ function mensagemDe(e: unknown, padrao: string) {
   return e instanceof ErroIA ? e.message : padrao
 }
 
-export default function MeuCvBase({ ia, repo, aoVoltar }: Props) {
+export default function MeuCvBase({ ia, repo, aoVoltar, extrair = extrairTexto }: Props) {
+  const [lendo, setLendo] = useState(false)
+  const idArquivo = useId()
   const [etapa, setEtapa] = useState<Etapa>('carregando')
   const [texto, setTexto] = useState('')
   const [cv, setCv] = useState<Cv | null>(null)
@@ -63,6 +72,21 @@ export default function MeuCvBase({ ia, repo, aoVoltar }: Props) {
     }
   }
 
+  async function importar(arquivo: File | undefined) {
+    if (!arquivo) return
+    setErro(null)
+    setAviso(null)
+    setLendo(true)
+    try {
+      setTexto(await extrair(arquivo))
+      setAviso(`Texto lido de ${arquivo.name}. Confira abaixo e toque em "Separar seções".`)
+    } catch (e) {
+      setErro(e instanceof ErroImportar ? e.message : 'Não deu para ler o arquivo. Tente colar o texto.')
+    } finally {
+      setLendo(false)
+    }
+  }
+
   async function salvar() {
     if (!cv) return
     setErro(null)
@@ -104,6 +128,23 @@ export default function MeuCvBase({ ia, repo, aoVoltar }: Props) {
 
       {(etapa === 'colar' || etapa === 'separando') && (
         <section className="campo">
+          <label htmlFor={idArquivo} className="botao-secundario botao-largo botao-arquivo">
+            {lendo ? 'Lendo arquivo…' : 'Importar PDF ou DOCX'}
+          </label>
+          <input
+            id={idArquivo}
+            type="file"
+            className="escondido"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            disabled={lendo || etapa === 'separando'}
+            onChange={(e) => {
+              void importar(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+          <p className="dica">O arquivo é lido aqui no aparelho; só o texto segue para separar as seções.</p>
+          {aviso && <p className="sucesso">{aviso}</p>}
+          <p className="dica">Ou cole o texto:</p>
           <label htmlFor={idTexto}>Texto do seu currículo</label>
           <textarea
             id={idTexto}

@@ -6,6 +6,7 @@ import type { ClienteIA } from '../ia/cliente'
 import { ErroIA } from '../ia/cliente'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { Cv } from '../dominio/tipos'
+import { ErroImportar } from '../importar/extrair-texto'
 
 const textoColado = `Ana Lima — Recife, PE — ana@ex.com
 Analista de dados com foco em Power BI.
@@ -92,5 +93,26 @@ describe('Meu CV base', () => {
     render(<MeuCvBase ia={ia} repo={repo} />)
     await colarESeparar()
     expect(await screen.findByRole('alert')).toHaveTextContent('Você chegou ao limite de hoje.')
+  })
+
+  it('importar arquivo: lê o texto, coloca na caixa e segue o fluxo de separar', async () => {
+    const { ia, repo } = servicos()
+    const extrair = vi.fn().mockResolvedValue(textoColado)
+    render(<MeuCvBase ia={ia} repo={repo} extrair={extrair} />)
+    const arquivo = new File(['x'], 'cv.pdf', { type: 'application/pdf' })
+    await userEvent.upload(await screen.findByLabelText(/Importar PDF ou DOCX/), arquivo)
+    expect(extrair).toHaveBeenCalledWith(arquivo)
+    expect(screen.getByLabelText('Texto do seu currículo')).toHaveValue(textoColado)
+    expect(screen.getByText(/Texto lido de cv.pdf/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Separar seções' }))
+    expect(ia.chamar).toHaveBeenCalledWith('extrair-cv', { texto: textoColado })
+  })
+
+  it('arquivo que não dá para ler mostra a mensagem', async () => {
+    const { ia, repo } = servicos()
+    const extrair = vi.fn().mockRejectedValue(new ErroImportar('Use um arquivo PDF ou DOCX.'))
+    render(<MeuCvBase ia={ia} repo={repo} extrair={extrair} />)
+    await userEvent.upload(await screen.findByLabelText(/Importar PDF ou DOCX/), new File(['x'], 'cv.pdf'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Use um arquivo PDF ou DOCX.')
   })
 })
