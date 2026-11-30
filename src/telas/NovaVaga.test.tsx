@@ -62,6 +62,14 @@ describe('Nova vaga', () => {
     expect(aoSalvar).toHaveBeenCalledWith('vaga-1')
   })
 
+  it('nome da vaga digitado prevalece sobre o cargo que a IA leu', async () => {
+    const { ia, repo } = servicos()
+    render(<NovaVaga ia={ia} repo={repo} aoSalvar={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Nome da vaga (opcional)'), 'Engenheiro de Dados Pleno')
+    await colarELer()
+    expect(await screen.findByLabelText('Cargo')).toHaveValue('Engenheiro de Dados Pleno')
+  })
+
   it('texto inicial (ex.: vindo do Compartilhar) já aparece preenchido', () => {
     const { ia, repo } = servicos()
     render(<NovaVaga ia={ia} repo={repo} aoSalvar={vi.fn()} textoInicial="vaga compartilhada" linkInicial="https://x.com/v" />)

@@ -20,6 +20,7 @@ const limpa = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean)
 export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = '', linkInicial = '' }: Props) {
   const [texto, setTexto] = useState(textoInicial)
   const [link, setLink] = useState(linkInicial)
+  const [nome, setNome] = useState('')
   const [vaga, setVaga] = useState<VagaExtraida | null>(null)
   const [ocupado, setOcupado] = useState<'lendo' | 'salvando' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -29,7 +30,8 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
     setErro(null)
     setOcupado('lendo')
     try {
-      setVaga(await ia.chamar<VagaExtraida>('extrair-vaga', { texto }))
+      const lida = await ia.chamar<VagaExtraida>('extrair-vaga', { texto })
+      setVaga(nome.trim() ? { ...lida, cargo: nome.trim() } : lida)
     } catch (e) {
       setErro(e instanceof ErroIA ? e.message : 'Não deu para ler a vaga. Tente de novo.')
     } finally {
@@ -82,6 +84,7 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
 
       {!vaga && (
         <section>
+          <Campo rotulo="Nome da vaga (opcional)" valor={nome} aoMudar={setNome} dica="Ex.: Engenheiro de Dados Pleno" />
           <Campo rotulo="Texto da vaga" valor={texto} multilinha linhas={12} aoMudar={setTexto} />
           <Campo rotulo="Link da vaga (opcional)" valor={link} aoMudar={setLink} dica="https://…" />
           <button
