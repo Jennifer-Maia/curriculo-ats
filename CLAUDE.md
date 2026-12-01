@@ -1,7 +1,7 @@
 # Currículo ATS
 
 App pessoal (PWA para notebook e Android) que adapta o currículo a cada vaga para passar em ATS, dá nota e
-registra candidaturas. Status: **MVP em construção** (React + TS + Vite, PWA).
+registra candidaturas. Status: **MVP pronto** (2026-11-30), em teste de uso real (React + TS + Vite, PWA).
 
 ## Comandos
 - `npm run dev` · `npm test` · `npm run lint` · `npm run typecheck` · `npm run build`
@@ -16,6 +16,6 @@ registra candidaturas. Status: **MVP em construção** (React + TS + Vite, PWA).
 - Decisões grandes → ADR em `docs/decisoes/`. Funcionalidade nova → spec em `docs/specs/` antes de codar.
 
 ## Onde está cada coisa (ler só quando precisar)
-- Visão, requisitos e perguntas em aberto: `docs/visao.md`
+- Visão, requisitos, perguntas em aberto e **próximos passos**: `docs/visao.md`
 - Fluxo de trabalho e regra de tamanho deste arquivo: `docs/como-trabalhamos.md`
 - Referências (JobStep, ATS Resume Optimizer): `docs/referencias/`

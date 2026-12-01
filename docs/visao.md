@@ -42,3 +42,27 @@ engenharia reversa para estudar as referências, não a stack.
 ## Perguntas em aberto
 
 - Nenhuma no momento (ver spec 0001).
+
+## Situação e próximos passos (2026-11-30)
+
+MVP completo na `main` (spec 0001) + [Melhorar CV base](specs/0002-melhorar-cv-base.md). Site publicado
+sozinho pelo Cloudflare a cada merge na `main`.
+
+**Agora: testar no uso real** (celular), principalmente:
+- instalar no Android e compartilhar uma vaga do LinkedIn (critério de aceite 1 — só dá para testar no aparelho);
+- importar o CV em PDF; registrar candidatura no celular e ver no notebook.
+
+**Ideias para depois** (cada uma precisa de spec curta antes de codar; escolher pelo que fizer falta no uso):
+
+| Ideia | Origem | Observação |
+|---|---|---|
+| Carta de apresentação para a vaga | item 9 | Sugestão para começar: reaproveita requisitos comprovados e "nunca inventar" |
+| Preparação para entrevista (perguntas prováveis da vaga × meu CV) | item 9 | |
+| Exportar em DOCX | item 5 | O PDF já existe (ADR 0002) |
+| Checklist por vaga (CV adaptado, candidatura, entrevista) | estudo JobStep | |
+| Nota geral do CV sem vaga, na tela Melhorar | spec 0002 (fora) | |
+| MCP próprio (Claude acessar minhas vagas/CVs) | item 10 | |
+
+**Pendências pequenas**
+- O check "Workers Builds" do Cloudflare falha nas **prévias** dos PRs (o build da `main` passa e publica).
+  Provável causa: variáveis `VITE_*` só configuradas para produção. Não bloqueia nada.
