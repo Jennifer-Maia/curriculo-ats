@@ -54,6 +54,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
         <NovaVaga
           ia={ia}
           repo={vagas}
+          buscador={servicos.buscarVaga}
           textoInicial={compartilhado?.texto}
           linkInicial={compartilhado?.link}
           aoVoltar={() => {

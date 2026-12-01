@@ -5,6 +5,7 @@ import NovaVaga from './NovaVaga'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
 import type { RepositorioVagas } from '../dados/vagas'
 import type { VagaExtraida } from '../dominio/tipos'
+import type { BuscadorVaga } from '../ia/cliente'
 
 const textoVaga = `Analista de Dados Pleno — Empresa X (híbrido, São Paulo)
 Requisitos: SQL avançado, Power BI. Desejável: Python.
@@ -91,5 +92,59 @@ describe('Nova vaga', () => {
     expect(screen.getByText(/só o link/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Abrir a vaga/ })).toHaveAttribute('href', 'https://www.linkedin.com/jobs/view/1')
     expect(screen.getByLabelText('Link da vaga (opcional)')).toHaveValue('https://www.linkedin.com/jobs/view/1')
+  })
+  describe('vaga pelo link', () => {
+    const linkLinkedIn = 'https://www.linkedin.com/jobs/view/1'
+    const buscada = { cargo: 'Analista de Dados Pleno', empresa: 'Empresa X', texto: textoVaga, link: 'https://www.linkedin.com/jobs/view/1/' }
+
+    it('veio só o link do LinkedIn: busca a vaga sozinho, preenche o texto e já lê', async () => {
+      const { ia, repo } = servicos()
+      const buscador: BuscadorVaga = { buscar: vi.fn().mockResolvedValue(buscada) }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial={linkLinkedIn} />)
+      expect(screen.getByText(/Buscando a vaga pelo link/)).toBeInTheDocument()
+      expect(await screen.findByLabelText('Cargo')).toHaveValue('Analista de Dados Pleno')
+      expect(buscador.buscar).toHaveBeenCalledWith(linkLinkedIn)
+      expect(ia.chamar).toHaveBeenCalledWith('extrair-vaga', { texto: textoVaga })
+    })
+
+    it('salva com o texto e o link que a busca trouxe', async () => {
+      const { ia, repo } = servicos()
+      const buscador: BuscadorVaga = { buscar: vi.fn().mockResolvedValue(buscada) }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial={linkLinkedIn} />)
+      await userEvent.click(await screen.findByRole('button', { name: 'Salvar vaga' }))
+      expect(repo.criar).toHaveBeenCalledWith(expect.objectContaining({ texto: textoVaga, link: buscada.link }))
+    })
+
+    it('se a busca falhar, mostra o motivo e mantém o caminho de colar', async () => {
+      const { ia, repo } = servicos()
+      const buscador: BuscadorVaga = {
+        buscar: vi.fn().mockRejectedValue(new ErroIA('nao_encontrou', 'Não deu para buscar essa vaga no LinkedIn agora.')),
+      }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial={linkLinkedIn} />)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para buscar essa vaga')
+      expect(screen.getByRole('link', { name: /Abrir a vaga/ })).toBeInTheDocument()
+      expect(screen.getByLabelText('Texto da vaga')).toHaveValue('')
+      expect(ia.chamar).not.toHaveBeenCalled()
+    })
+
+    it('link de outro site não dispara a busca sozinho', () => {
+      const { ia, repo } = servicos()
+      const buscador: BuscadorVaga = { buscar: vi.fn() }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial="https://www.gupy.io/v/1" />)
+      expect(buscador.buscar).not.toHaveBeenCalled()
+      expect(screen.getByText(/só o link/)).toBeInTheDocument()
+    })
+
+    it('link colado à mão: botão "Buscar pelo link" busca e lê', async () => {
+      const { ia, repo } = servicos()
+      const buscador: BuscadorVaga = { buscar: vi.fn().mockResolvedValue(buscada) }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} />)
+      const botao = screen.getByRole('button', { name: 'Buscar pelo link' })
+      expect(botao).toBeDisabled()
+      await userEvent.type(screen.getByLabelText('Link da vaga (opcional)'), linkLinkedIn)
+      await userEvent.click(botao)
+      expect(await screen.findByLabelText('Cargo')).toHaveValue('Analista de Dados Pleno')
+      expect(buscador.buscar).toHaveBeenCalledWith(linkLinkedIn)
+    })
   })
 })

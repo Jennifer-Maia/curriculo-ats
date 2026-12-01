@@ -1,7 +1,8 @@
 /**
  * "Compartilhar" do Android (ticket 9). O manifest (vite.config.ts, share_target) manda o Android abrir
  * "/?title=…&text=…&url=…". Aqui viramos isso em texto + link para a tela Nova vaga.
- * Não buscamos o conteúdo do link (sem raspagem no MVP): se veio só o link, a tela pede para colar.
+ * Se veio só o link, a tela Nova vaga busca a descrição pela função "buscar-vaga" (só LinkedIn, spec 0003)
+ * ou pede para colar.
  */
 
 export type Compartilhamento = { texto: string; link: string; soLink: boolean }

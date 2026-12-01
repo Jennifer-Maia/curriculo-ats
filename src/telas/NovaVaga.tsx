@@ -1,12 +1,14 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { RepositorioVagas } from '../dados/vagas'
 import type { ModeloTrabalho, VagaExtraida } from '../dominio/tipos'
-import { ErroIA, type ClienteIA } from '../ia/cliente'
+import { ehLinkLinkedIn, ErroIA, type BuscadorVaga, type ClienteIA } from '../ia/cliente'
 import Campo from './Campo'
 
 type Props = {
   ia: ClienteIA
   repo: RepositorioVagas
+  /** Busca a descrição pelo link (só LinkedIn). Sem ele, só dá para colar o texto. */
+  buscador?: BuscadorVaga
   aoSalvar: (idVaga: string) => void
   aoVoltar?: () => void
   /** Preenchidos quando a vaga chega pelo "Compartilhar" do Android. */
@@ -17,20 +19,20 @@ type Props = {
 const linhas = (texto: string) => texto.split('\n')
 const limpa = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean)
 
-export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = '', linkInicial = '' }: Props) {
+export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, textoInicial = '', linkInicial = '' }: Props) {
   const [texto, setTexto] = useState(textoInicial)
   const [link, setLink] = useState(linkInicial)
   const [nome, setNome] = useState('')
   const [vaga, setVaga] = useState<VagaExtraida | null>(null)
-  const [ocupado, setOcupado] = useState<'lendo' | 'salvando' | null>(null)
+  const [ocupado, setOcupado] = useState<'buscando' | 'lendo' | 'salvando' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const idModelo = useId()
 
-  async function ler() {
+  async function ler(textoVaga = texto) {
     setErro(null)
     setOcupado('lendo')
     try {
-      const lida = await ia.chamar<VagaExtraida>('extrair-vaga', { texto })
+      const lida = await ia.chamar<VagaExtraida>('extrair-vaga', { texto: textoVaga })
       setVaga(nome.trim() ? { ...lida, cargo: nome.trim() } : lida)
     } catch (e) {
       setErro(e instanceof ErroIA ? e.message : 'Não deu para ler a vaga. Tente de novo.')
@@ -38,6 +40,33 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
       setOcupado(null)
     }
   }
+
+  async function buscarELer(endereco: string) {
+    if (!buscador) return
+    setErro(null)
+    setOcupado('buscando')
+    let textoBuscado: string
+    try {
+      const buscada = await buscador.buscar(endereco)
+      textoBuscado = buscada.texto
+      setTexto(buscada.texto)
+      setLink(buscada.link)
+    } catch (e) {
+      setErro(e instanceof ErroIA ? e.message : 'Não deu para buscar a vaga pelo link. Cole o texto da vaga.')
+      setOcupado(null)
+      return
+    }
+    await ler(textoBuscado)
+  }
+
+  // Veio só o link do LinkedIn pelo Compartilhar: busca sozinho (uma vez, mesmo no StrictMode).
+  const jaBuscou = useRef(false)
+  useEffect(() => {
+    if (jaBuscou.current || !buscador || textoInicial || !ehLinkLinkedIn(linkInicial)) return
+    jaBuscou.current = true
+    void buscarELer(linkInicial)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function salvar() {
     if (!vaga) return
@@ -73,7 +102,7 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
             </button>
           )}
         </div>
-        <p className="subtitulo">Cole a descrição completa da vaga. O app separa o que importa.</p>
+        <p className="subtitulo">Cole a descrição completa da vaga ou o link do LinkedIn. O app separa o que importa.</p>
       </header>
 
       {erro && (
@@ -84,7 +113,8 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
 
       {!vaga && (
         <section>
-          {linkInicial && !textoInicial && (
+          {ocupado === 'buscando' && <p className="aviso-compartilhar">Buscando a vaga pelo link…</p>}
+          {linkInicial && !textoInicial && ocupado !== 'buscando' && !texto && (
             <p className="aviso-compartilhar">
               Você compartilhou só o link. Abra a vaga, copie a descrição completa e cole no "Texto da vaga".{' '}
               <a href={linkInicial} target="_blank" rel="noreferrer">
@@ -95,10 +125,20 @@ export default function NovaVaga({ ia, repo, aoSalvar, aoVoltar, textoInicial = 
           <Campo rotulo="Nome da vaga (opcional)" valor={nome} aoMudar={setNome} dica="Ex.: Engenheiro de Dados Pleno" />
           <Campo rotulo="Texto da vaga" valor={texto} multilinha linhas={12} aoMudar={setTexto} />
           <Campo rotulo="Link da vaga (opcional)" valor={link} aoMudar={setLink} dica="https://…" />
+          {buscador && (
+            <button
+              type="button"
+              className="botao-secundario"
+              onClick={() => buscarELer(link)}
+              disabled={ocupado !== null || !ehLinkLinkedIn(link)}
+            >
+              {ocupado === 'buscando' ? 'Buscando…' : 'Buscar pelo link'}
+            </button>
+          )}
           <button
             type="button"
             className="botao-principal"
-            onClick={ler}
+            onClick={() => ler()}
             disabled={ocupado !== null || texto.trim().length < 50}
           >
             {ocupado === 'lendo' ? 'Lendo…' : 'Ler vaga'}

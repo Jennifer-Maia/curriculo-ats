@@ -24,6 +24,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
   const servicos: Servicos = {
     auth,
     ia: { chamar: vi.fn() },
+    buscarVaga: { buscar: vi.fn() },
     cvBase: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn() },
     vagas: {
       criar: vi.fn(),
