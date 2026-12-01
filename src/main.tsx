@@ -13,7 +13,7 @@ import { repositorioCandidaturasSupabase } from './dados/candidaturas.ts'
 import { repositorioPreferenciasSupabase } from './dados/preferencias.ts'
 import { repositorioMelhoriasSupabase } from './dados/melhorias.ts'
 import type { Servicos } from './servicos.ts'
-import { clienteIASupabase } from './ia/cliente.ts'
+import { buscadorVagaSupabase, clienteIASupabase } from './ia/cliente.ts'
 
 const raiz = createRoot(document.getElementById('root')!)
 
@@ -24,6 +24,7 @@ try {
   const servicos: Servicos = {
     auth,
     ia: clienteIASupabase(supabase.functions),
+    buscarVaga: buscadorVagaSupabase(supabase.functions),
     cvBase: repositorioCvSupabase(supabase),
     vagas: repositorioVagasSupabase(supabase),
     evidencias: repositorioEvidenciasSupabase(supabase),

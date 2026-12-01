@@ -45,3 +45,32 @@ export function clienteIASupabase(funcoes: FuncoesSupabase): ClienteIA {
     },
   }
 }
+
+/** Vaga trazida pelo link (função "buscar-vaga", spec 0003). */
+export type VagaBuscada = { cargo: string; empresa: string; texto: string; link: string }
+
+export interface BuscadorVaga {
+  buscar(link: string): Promise<VagaBuscada>
+}
+
+/** Cliente da função "buscar-vaga" do Supabase (sem IA; erros viram ErroIA com a mensagem do servidor). */
+export function buscadorVagaSupabase(funcoes: FuncoesSupabase): BuscadorVaga {
+  return {
+    async buscar(link: string): Promise<VagaBuscada> {
+      const { data, error } = await funcoes.invoke('buscar-vaga', { body: { link } })
+      if (error) throw await lerErro(error)
+      return (data as { resultado: VagaBuscada }).resultado
+    },
+  }
+}
+
+/** Link que a função "buscar-vaga" aceita (LinkedIn ou o encurtador lnkd.in). */
+export function ehLinkLinkedIn(link: string): boolean {
+  try {
+    const { hostname, protocol } = new URL(link.trim())
+    if (protocol !== 'https:' && protocol !== 'http:') return false
+    return hostname === 'linkedin.com' || hostname.endsWith('.linkedin.com') || hostname === 'lnkd.in'
+  } catch {
+    return false
+  }
+}
