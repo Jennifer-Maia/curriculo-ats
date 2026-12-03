@@ -14,6 +14,7 @@ import {
   NOME_SECAO,
   type Sugestao,
 } from '../dominio/adaptar'
+import { foiEnviada } from '../dominio/organizar'
 import CartaoSugestao from './CartaoSugestao'
 import DialogoConfirmar from './DialogoConfirmar'
 import { aplicarRespostas, pedidoDeReescrita, reescreverHabilidades, type Respostas } from '../dominio/confirmar'
@@ -304,7 +305,7 @@ export default function Adaptar(props: Props) {
             <button type="button" className="botao-secundario botao-largo" onClick={baixarPdf} disabled={exportando}>
               {exportando ? 'Gerando PDF…' : 'Baixar PDF'}
             </button>
-            {candidatura ? (
+            {candidatura && foiEnviada(candidatura.status) ? (
               <p className="registrada">
                 ✓ Candidatura registrada em {dataBR(candidatura.data)} · {ROTULO_STATUS[candidatura.status]}
               </p>

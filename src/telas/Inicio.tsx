@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { Usuario } from '../auth/autenticacao'
-import type { RepositorioVagas, VagaResumo } from '../dados/vagas'
+import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
+import type { RepositorioVagas } from '../dados/vagas'
+import { foiEnviada, type Grupo } from '../dominio/organizar'
+import MinhasVagas from './MinhasVagas'
 import type { RepositorioCandidaturas } from '../dados/candidaturas'
 import { dataBR, ROTULO_STATUS, type Candidatura } from '../dominio/candidaturas'
 
@@ -8,6 +11,10 @@ type Props = {
   usuario: Usuario
   repoVagas: RepositorioVagas
   repoCandidaturas: RepositorioCandidaturas
+  repoAvaliacoes: RepositorioAvaliacoes
+  /** Aba aberta em Minhas vagas (null = a primeira com vagas). */
+  aba: Grupo | null
+  aoMudarAba: (g: Grupo) => void
   aoSair: () => void
   aoAbrirCvBase: () => void
   aoAbrirCandidaturas: () => void
@@ -18,12 +25,8 @@ type Props = {
 
 const RECENTES = 5
 
-const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
-
 export default function Inicio(props: Props) {
-  const { usuario, repoVagas, repoCandidaturas, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoAbrirPreferencias, aoNovaVaga, aoAbrirVaga } = props
-  const [vagas, setVagas] = useState<VagaResumo[] | null>(null)
-  const [erro, setErro] = useState(false)
+  const { usuario, repoVagas, repoCandidaturas, repoAvaliacoes, aba, aoMudarAba, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoAbrirPreferencias, aoNovaVaga, aoAbrirVaga } = props
   const [candidaturas, setCandidaturas] = useState<Candidatura[] | null>(null)
   const [erroCand, setErroCand] = useState(false)
 
@@ -31,23 +34,12 @@ export default function Inicio(props: Props) {
     let ativo = true
     repoCandidaturas
       .listar()
-      .then((c) => ativo && setCandidaturas(c.slice(0, RECENTES)))
+      .then((c) => ativo && setCandidaturas(c.filter((x) => foiEnviada(x.status)).slice(0, RECENTES)))
       .catch(() => ativo && setErroCand(true))
     return () => {
       ativo = false
     }
   }, [repoCandidaturas])
-
-  useEffect(() => {
-    let ativo = true
-    repoVagas
-      .listar()
-      .then((v) => ativo && setVagas(v))
-      .catch(() => ativo && setErro(true))
-    return () => {
-      ativo = false
-    }
-  }, [repoVagas])
 
   return (
     <main className="pagina">
@@ -102,26 +94,14 @@ export default function Inicio(props: Props) {
         )}
       </section>
 
-      <section aria-labelledby="titulo-vagas">
-        <h2 id="titulo-vagas">Minhas vagas</h2>
-        {erro && <p className="erro">Não deu para carregar suas vagas.</p>}
-        {!erro && vagas === null && <p aria-busy="true">Carregando…</p>}
-        {vagas?.length === 0 && <p className="vazio">Nenhuma vaga salva ainda.</p>}
-        {vagas && vagas.length > 0 && (
-          <ul className="lista-vagas">
-            {vagas.map((v) => (
-              <li key={v.id}>
-                <button type="button" className="item-vaga" onClick={() => aoAbrirVaga(v.id)}>
-                  <strong>{v.cargo || 'Vaga sem título'}</strong>
-                  <span>
-                    {v.empresa} · {data(v.criadoEm)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <MinhasVagas
+        repoVagas={repoVagas}
+        repoCandidaturas={repoCandidaturas}
+        repoAvaliacoes={repoAvaliacoes}
+        aba={aba}
+        aoMudarAba={aoMudarAba}
+        aoAbrirVaga={aoAbrirVaga}
+      />
     </main>
   )
 }

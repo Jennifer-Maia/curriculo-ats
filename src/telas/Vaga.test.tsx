@@ -9,6 +9,7 @@ import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioEvidencias } from '../dados/evidencias'
 import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
+import type { RepositorioCandidaturas } from '../dados/candidaturas'
 import type { AvaliacaoIA, Cv } from '../dominio/tipos'
 
 const cv: Cv = {
@@ -63,14 +64,21 @@ function servicos(opcoes: { semCv?: boolean; prefs?: Preferencias } = {}) {
     salvar: vi.fn().mockResolvedValue(undefined),
   }
   const repoAvaliacoes: RepositorioAvaliacoes = {
+    vagasAnalisadas: vi.fn(),
     carregar: vi.fn().mockResolvedValue(null),
     salvar: vi.fn().mockResolvedValue(undefined),
   }
+  const repoCandidaturas = {
+    daVaga: vi.fn().mockResolvedValue(null),
+    marcar: vi.fn(async (idVaga: string, status: 'salva' | 'desisti') => ({
+      id: 'c', idVaga, idVersao: null, cargo: '', empresa: '', data: '2026-12-03', status, nota: null,
+    })),
+  } as unknown as RepositorioCandidaturas
   const repoPreferencias: RepositorioPreferencias = {
     carregar: vi.fn().mockResolvedValue(opcoes.prefs ?? PREFERENCIAS_VAZIAS),
     salvar: vi.fn(),
   }
-  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias }
+  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias, repoCandidaturas }
 }
 
 describe('Tela Vaga', () => {
@@ -78,6 +86,16 @@ describe('Tela Vaga', () => {
     render(<Vaga idVaga="v1" {...servicos()} />)
     expect(await screen.findByRole('heading', { name: 'Analista de Dados' })).toBeInTheDocument()
     expect(screen.getByText(/Empresa Y/)).toBeInTheDocument()
+  })
+
+  it('decidir: quero me candidatar, ou não dá match', async () => {
+    const s = servicos()
+    render(<Vaga idVaga="v1" {...s} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Quero me candidatar' }))
+    expect(s.repoCandidaturas.marcar).toHaveBeenCalledWith('v1', 'salva')
+    expect(await screen.findByText(/Está em "Para candidatar"/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Não dá match' }))
+    expect(await screen.findByText(/Está em "Descartadas"/)).toBeInTheDocument()
   })
 
   it('analisar: chama a IA duas vezes e salva requisitos e avaliação', async () => {
