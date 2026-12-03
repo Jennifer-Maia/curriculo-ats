@@ -111,6 +111,14 @@ describe('handler da função de IA', () => {
     expect(r.corpo.erro).toBe('ocupada')
   })
 
+  it('cota da IA esgotada → 429 com mensagem própria', async () => {
+    const semCota = Object.assign(new Error('cota'), { name: 'IASemCota' })
+    const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(semCota) } })
+    const r = await json(await criarHandler(d)(pedido({ acao: 'eco', entrada: { texto: 'olá' } })))
+    expect(r.status).toBe(429)
+    expect(r.corpo.erro).toBe('sem_cota')
+  })
+
   it('falha do provedor → 502 sem vazar detalhes internos', async () => {
     const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(new Error('sk-ant-segredo')) } })
     const r = await json(await criarHandler(d)(pedido({ acao: 'eco', entrada: { texto: 'olá' } })))
