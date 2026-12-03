@@ -10,7 +10,7 @@ export interface RepositorioAdaptacoes {
   carregar(idVaga: string): Promise<Adaptacao | null>
   /** Cria uma versão nova com as sugestões geradas. */
   criar(idVaga: string, sugestoes: Sugestao[], cvAdaptado: Cv, nota: number): Promise<Adaptacao>
-  /** Grava a decisão numa sugestão e o CV adaptado resultante. */
+  /** Grava a sugestão (texto, decisão, o que falta) e o CV adaptado resultante. */
   atualizar(idVersao: string, sugestao: Sugestao, cvAdaptado: Cv, nota: number): Promise<void>
 }
 
@@ -92,7 +92,7 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
     async atualizar(idVersao, s, cvAdaptado, nota) {
       if (!s.id) throw new Error('Sugestão sem id')
       const [sug, versao] = await Promise.all([
-        supabase.from('sugestoes').update({ estado: s.estado, editado: s.editado ?? null }).eq('id', s.id),
+        supabase.from('sugestoes').update({ estado: s.estado, editado: s.editado ?? null, depois: s.depois, faltando: s.faltando }).eq('id', s.id),
         supabase.from('cv_versoes').update({ conteudo: cvAdaptado, nota_ats: nota }).eq('id', idVersao),
       ])
       if (sug.error) throw sug.error

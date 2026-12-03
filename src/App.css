@@ -168,3 +168,12 @@ fieldset.campo legend { font-size: 0.9rem; }
 .achado-media::marker { color: #b45309; }
 .pergunta { background: color-mix(in srgb, var(--primaria) 8%, transparent); border-radius: 0.5rem; padding: 0.6rem 0.8rem; }
 .pergunta p { margin: 0; }
+
+/* Caixa "O que é verdade?" (spec 0005) */
+.dialogo { width: min(32rem, calc(100vw - 2rem)); max-height: 85vh; overflow-y: auto; border: 0; border-radius: 1rem; padding: 1.25rem; background: var(--fundo); color: inherit; }
+.dialogo::backdrop { background: rgb(0 0 0 / 50%); }
+.dialogo h2 { margin-top: 0; }
+.dialogo fieldset { border: 1px solid color-mix(in srgb, var(--texto-suave) 40%, transparent); border-radius: 0.75rem; margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.dialogo legend { font-weight: 700; }
+.dialogo label { display: flex; align-items: center; gap: 0.35rem; min-height: 2.5rem; }
+.dialogo fieldset > input { flex: 1 1 100%; padding: 0.6rem; font: inherit; }

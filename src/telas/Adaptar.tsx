@@ -15,6 +15,8 @@ import {
   type Sugestao,
 } from '../dominio/adaptar'
 import CartaoSugestao from './CartaoSugestao'
+import DialogoConfirmar from './DialogoConfirmar'
+import { aplicarRespostas, pedidoDeReescrita, reescreverHabilidades, type Respostas } from '../dominio/confirmar'
 import { montarAnalise } from '../dominio/analise'
 import { nomeArquivoPdf } from '../dominio/cv-classico'
 import { baixarPdfCv } from '../pdf/baixar'
@@ -56,6 +58,9 @@ export default function Adaptar(props: Props) {
   const [registrando, setRegistrando] = useState(false)
   const [exportando, setExportando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  /** Sugestão com a caixa de perguntas aberta e respostas já dadas nesta tela. */
+  const [perguntando, setPerguntando] = useState<Sugestao | null>(null)
+  const [respostas, setRespostas] = useState<Respostas>({})
 
   useEffect(() => {
     let ativo = true
@@ -142,6 +147,23 @@ export default function Adaptar(props: Props) {
       await repoAdaptacoes.atualizar(adaptacao.idVersao, nova, cvAdaptado, nota)
     } catch {
       setErro('Não deu para salvar sua decisão. Confira a conexão; ela some se você sair da tela.')
+    }
+  }
+
+  /** Reescreve com as respostas; devolve a mensagem de erro, ou null se deu certo. */
+  async function responder(s: Sugestao, r: Respostas): Promise<string | null> {
+    if (!dados?.cv) return 'Não deu para reescrever agora. Tente de novo.'
+    try {
+      const novo =
+        s.alvo.tipo === 'habilidades'
+          ? reescreverHabilidades(s, r)
+          : (await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeReescrita(dados.cv, s, r))).depois
+      const nova = aplicarRespostas(dados.cv, dados.textoOriginal, s, r, novo)
+      setRespostas((antes) => ({ ...antes, ...r }))
+      await mudar(nova)
+      return null
+    } catch (e) {
+      return e instanceof ErroIA ? e.message : 'Não deu para reescrever agora. Tente de novo.'
     }
   }
 
@@ -239,9 +261,20 @@ export default function Adaptar(props: Props) {
           {adaptacao && (
             <section aria-label="Sugestões">
               {adaptacao.sugestoes.map((s) => (
-                <CartaoSugestao key={s.id} cv={cv} s={s} aoMudar={mudar} />
+                <CartaoSugestao key={s.id} cv={cv} s={s} aoMudar={mudar} aoResponder={() => setPerguntando(s)} />
               ))}
             </section>
+          )}
+
+          {perguntando && (
+            <DialogoConfirmar
+              key={perguntando.id}
+              cv={cv}
+              s={perguntando}
+              iniciais={Object.fromEntries(perguntando.faltando.filter((t) => respostas[t]).map((t) => [t, respostas[t]]))}
+              aoEnviar={(r) => responder(perguntando, r)}
+              aoFechar={() => setPerguntando(null)}
+            />
           )}
 
           {notas && adaptacao && (

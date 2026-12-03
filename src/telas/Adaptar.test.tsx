@@ -120,6 +120,40 @@ describe('Tela Adaptar', () => {
     expect(within(segunda).queryByRole('button', { name: 'Aceitar' })).not.toBeInTheDocument()
   })
 
+  it('responder o que é verdade: reescreve, salva e libera o Aceitar', async () => {
+    const s = servicos()
+    const [, segunda] = await gerar(s)
+    vi.mocked(s.ia.chamar).mockResolvedValue({ depois: 'Painéis para 3 áreas, com noções de Tableau' })
+    await userEvent.click(within(segunda).getByRole('button', { name: 'Responder e reescrever' }))
+    const caixa = screen.getByRole('dialog', { name: 'O que é verdade?' })
+    expect(within(caixa).getByRole('button', { name: 'Reescrever' })).toBeDisabled()
+    await userEvent.click(within(caixa).getByRole('radio', { name: 'Sei um pouco' }))
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Reescrever' }))
+    expect(s.ia.chamar).toHaveBeenLastCalledWith(
+      'reescrever-com-resposta',
+      expect.objectContaining({ resposta: expect.stringMatching(/Tableau.*pouco/) }),
+    )
+    expect(await within(segunda).findByRole('button', { name: 'Aceitar' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(s.repoAdaptacoes.atualizar).toHaveBeenCalledWith(
+      'ver1',
+      expect.objectContaining({ id: 's1', estado: 'pendente', faltando: [], depois: 'Painéis para 3 áreas, com noções de Tableau' }),
+      expect.anything(),
+      expect.any(Number),
+    )
+  })
+
+  it('se a IA falhar ao reescrever, a caixa fica aberta com o erro', async () => {
+    const s = servicos()
+    const [, segunda] = await gerar(s)
+    vi.mocked(s.ia.chamar).mockRejectedValue(new Error('x'))
+    await userEvent.click(within(segunda).getByRole('button', { name: 'Responder e reescrever' }))
+    const caixa = screen.getByRole('dialog')
+    await userEvent.click(within(caixa).getByRole('radio', { name: 'É verdade' }))
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Reescrever' }))
+    expect(await within(caixa).findByRole('alert')).toHaveTextContent('Não deu para reescrever')
+  })
+
   it('aceitar atualiza progresso, salva a decisão e muda a prévia', async () => {
     const s = servicos()
     const [primeira] = await gerar(s)
