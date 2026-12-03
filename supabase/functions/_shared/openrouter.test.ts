@@ -41,6 +41,31 @@ describe('provedorOpenRouter', () => {
     expect(await provedorOpenRouter('k', ['a:free', 'b:free', 'c:free', 'd:free'], f).gerar(pedido, esquema)).toEqual({ nome: 'x' })
   })
 
+  it('desliga o raciocínio, para responder mais rápido', async () => {
+    const f = vi.fn().mockResolvedValue(ok('{"nome":"x"}'))
+    await provedorOpenRouter('k', ['a:free'], f).gerar(pedido, esquema)
+    expect(corpo(f).reasoning).toEqual({ enabled: false })
+  })
+
+  it('modelo lento: começa o próximo sem esperar o fim, usa o primeiro que responder e cancela o outro', async () => {
+    let cancelado = false
+    const f = vi.fn()
+      .mockImplementationOnce((_u: string, o: RequestInit) => new Promise((_ok, erro) => {
+        o.signal!.addEventListener('abort', () => { cancelado = true; erro(new Error('cancelado')) })
+      }))
+      .mockResolvedValueOnce(ok('{"nome":"rapido"}'))
+    expect(await provedorOpenRouter('k', ['a:free', 'b:free', 'c:free'], f, 5).gerar(pedido, esquema)).toEqual({ nome: 'rapido' })
+    expect(cancelado).toBe(true)
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+
+  it('primeiro responde logo: não gasta a cota dos outros', async () => {
+    const f = vi.fn().mockImplementation(async () => ok('{"nome":"x"}'))
+    await provedorOpenRouter('k', ['a:free', 'b:free'], f, 10).gerar(pedido, esquema)
+    await new Promise((r) => setTimeout(r, 30))
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
   it('todos em 429 = sem cota; outros erros = ocupada', async () => {
     const cota = vi.fn().mockImplementation(async () => falha(429))
     await expect(provedorOpenRouter('k', ['a:free', 'b:free'], cota).gerar(pedido, esquema)).rejects.toBeInstanceOf(IASemCota)

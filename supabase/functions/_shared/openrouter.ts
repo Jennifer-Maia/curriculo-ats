@@ -9,7 +9,8 @@ export const MODELOS_GRATIS = ['nvidia/nemotron-3.5-super-vl:free', 'baidu/ernie
 /** Google 50 s + reserva 85 s cabem nos 150 s do Supabase. */
 export const TEMPO_PRINCIPAL_MS = 50_000
 const TEMPO_TOTAL_MS = 85_000
-const TEMPO_POR_MODELO_MS = 45_000
+/** Se o modelo não respondeu até aqui, o próximo começa ao lado dele. Vale a primeira resposta boa. */
+const TEMPO_PARA_AJUDA_MS = 15_000
 
 type Buscar = (url: string, opcoes: RequestInit) => Promise<Response>
 
@@ -25,27 +26,59 @@ class FalhaModelo extends Error {
  * Reserva grátis. Duas travas: só modelos ":free", e só o texto sem dados pessoais (`pedido.anonimo`),
  * porque esses modelos podem treinar com o que recebem (ADR 0003).
  */
-export function provedorOpenRouter(chave: string, modelos: string[], buscar: Buscar = fetch): Provedor {
+export function provedorOpenRouter(chave: string, modelos: string[], buscar: Buscar = fetch, ajudaMs = TEMPO_PARA_AJUDA_MS): Provedor {
   const gratis = modelos.filter((m) => m.endsWith(':free'))
   return {
     async gerar(pedido, esquema) {
       if (!pedido.anonimo) throw new IAOcupada('este pedido não pode ir para a reserva')
-      const prazo = AbortSignal.timeout(TEMPO_TOTAL_MS)
+      const anonimo = pedido.anonimo
+      const fim = new AbortController()
+      const prazo = AbortSignal.any([fim.signal, AbortSignal.timeout(TEMPO_TOTAL_MS)])
       const falhas: unknown[] = []
-      for (const modelo of gratis) {
-        if (prazo.aborted) break
-        try {
-          const saida = await chamar(buscar, chave, modelo, pedido.sistema, pedido.anonimo, esquema, prazo)
-          console.log(JSON.stringify({ reserva: modelo, ok: true }))
-          return saida
-        } catch (e) {
-          console.warn(JSON.stringify({ reserva: modelo, erro: String(e).slice(0, 200) }))
-          falhas.push(e)
+      const fila = [...gratis]
+      const andamento = new Set<Promise<{ saida: unknown } | null>>()
+      try {
+        while ((fila.length > 0 || andamento.size > 0) && !prazo.aborted) {
+          const modelo = fila.shift()
+          if (modelo) {
+            const tarefa = chamar(buscar, chave, modelo, pedido.sistema, anonimo, esquema, prazo).then(
+              (saida) => {
+                console.log(JSON.stringify({ reserva: modelo, ok: true }))
+                return { saida }
+              },
+              (e: unknown) => {
+                if (fim.signal.aborted) return null // outro modelo já respondeu
+                console.warn(JSON.stringify({ reserva: modelo, erro: String(e).slice(0, 200) }))
+                falhas.push(e)
+                return null
+              },
+            )
+            andamento.add(tarefa)
+            void tarefa.then(() => andamento.delete(tarefa))
+          }
+          const pronto = await primeiro([...andamento], fila.length > 0 ? ajudaMs : undefined)
+          if (pronto) return pronto.saida
         }
+      } finally {
+        fim.abort()
       }
       if (falhas.length > 0 && falhas.every((e) => e instanceof FalhaModelo && e.status === 429)) throw new IASemCota('reserva')
       throw new IAOcupada('reserva')
     },
+  }
+}
+
+/** Espera alguma tarefa terminar, ou o tempo de chamar ajuda (aí devolve null). */
+async function primeiro<T>(tarefas: Promise<T | null>[], ms?: number): Promise<T | null> {
+  if (ms === undefined) return Promise.race(tarefas)
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  const espera = new Promise<null>((r) => {
+    relogio = setTimeout(() => r(null), ms)
+  })
+  try {
+    return await Promise.race([...tarefas, espera])
+  } finally {
+    clearTimeout(relogio)
   }
 }
 
@@ -62,10 +95,11 @@ async function chamar(
   const r = await buscar('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
-    signal: AbortSignal.any([prazo, AbortSignal.timeout(TEMPO_POR_MODELO_MS)]),
+    signal: prazo,
     body: JSON.stringify({
       model: modelo,
       max_tokens: 16_000,
+      reasoning: { enabled: false }, // mais rápido; nenhum destes modelos exige
       messages: [
         {
           role: 'system',
