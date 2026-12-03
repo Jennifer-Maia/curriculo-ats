@@ -41,11 +41,19 @@ const NIVEL: Record<'baixo' | 'medio' | 'alto', ThinkingLevel> = {
 /** Desiste antes do limite de 150 s do Supabase, para o app receber uma mensagem clara. */
 export const TEMPO_MAXIMO_MS = 110_000
 
-/** Todos os modelos tentados estavam sobrecarregados ou sem cota (comum no plano grátis). */
+/** Os modelos tentados estavam sobrecarregados (comum no plano grátis). */
 export class IAOcupada extends Error {
   constructor(causa: unknown) {
     super(`IA sobrecarregada: ${String(causa)}`)
     this.name = 'IAOcupada'
+  }
+}
+
+/** Todos os modelos tentados recusaram por cota/limite (429): repetir na hora não adianta. */
+export class IASemCota extends Error {
+  constructor(causa: unknown) {
+    super(`IA sem cota: ${String(causa)}`)
+    this.name = 'IASemCota'
   }
 }
 
@@ -54,6 +62,9 @@ function ehSobrecarga(e: unknown): boolean {
   const status = (e as { status?: unknown })?.status
   return status === 429 || status === 500 || status === 503
 }
+
+/** Quantas vezes percorre a lista de modelos quando o problema é sobrecarga. */
+const VOLTAS = 3
 
 const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
@@ -72,16 +83,27 @@ export function provedorGemini(
     async gerar(pedido, esquema) {
       const prazo = AbortSignal.timeout(TEMPO_MAXIMO_MS)
       let ultimoErro: unknown
-      for (const [i, modelo] of lista.entries()) {
-        if (i > 0) await esperar(esperaMs)
-        try {
-          return await gerarCom(cliente, modelo, pedido, esquema, prazo)
-        } catch (e) {
-          if (!ehSobrecarga(e)) throw e
-          console.warn(JSON.stringify({ modelo, sobrecarregado: (e as { status?: number }).status }))
-          ultimoErro = e
+      let pendentes = lista
+      for (let volta = 0; volta < VOLTAS && pendentes.length > 0; volta++) {
+        const tentarDeNovo: string[] = []
+        for (const [i, modelo] of pendentes.entries()) {
+          if (volta > 0 || i > 0) await esperar(esperaMs * 2 ** volta)
+          try {
+            return await gerarCom(cliente, modelo, pedido, esquema, prazo)
+          } catch (e) {
+            if (!ehSobrecarga(e)) throw e
+            const status = (e as { status?: number }).status
+            console.warn(JSON.stringify({ modelo, volta, status, erro: String(e).slice(0, 500) }))
+            // Cota esgotada (429) não volta em segundos; sobrecarga (500/503) pode voltar.
+            if (status !== 429) {
+              tentarDeNovo.push(modelo)
+              ultimoErro = e
+            } else ultimoErro ??= e
+          }
         }
+        pendentes = tentarDeNovo
       }
+      if ((ultimoErro as { status?: number })?.status === 429) throw new IASemCota(ultimoErro)
       throw new IAOcupada(ultimoErro)
     },
   }

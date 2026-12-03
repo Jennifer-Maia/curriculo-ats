@@ -20,6 +20,7 @@ type CodigoErro =
   | 'provedor'
   | 'demorou'
   | 'ocupada'
+  | 'sem_cota'
   | 'metodo'
 
 const MENSAGENS: Record<CodigoErro, string> = {
@@ -31,6 +32,7 @@ const MENSAGENS: Record<CodigoErro, string> = {
   provedor: 'Não deu para falar com a IA agora. Tente de novo em instantes.',
   demorou: 'A IA demorou demais para responder. Tente de novo em instantes.',
   ocupada: 'A IA gratuita está sobrecarregada agora. Tente de novo em alguns minutos.',
+  sem_cota: 'A cota grátis da IA foi atingida. Espere 1 minuto e tente de novo; se continuar, ela só volta amanhã.',
   metodo: 'Use POST.',
 }
 
@@ -98,6 +100,7 @@ export function criarHandler(deps: Dependencias) {
       console.error(JSON.stringify({ acao: nome, ms: Date.now() - inicio, ok: false, erro: String(e) }))
       if (nomeErro === 'TimeoutError' || nomeErro === 'AbortError') return erro(504, 'demorou')
       if (nomeErro === 'IAOcupada') return erro(503, 'ocupada')
+      if (nomeErro === 'IASemCota') return erro(429, 'sem_cota')
       return erro(502, 'provedor')
     }
 
