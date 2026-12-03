@@ -15,6 +15,8 @@ Se o Gemini estiver sem cota, ocupado ou lento, o app tenta modelos grátis do O
 ## Limites conhecidos
 
 - Empresas, cargos, datas de emprego e projetos continuam no texto (a análise precisa deles).
+- Também são tirados endereço, partes da cidade, data curta e nome de recrutador depois de pistas como
+  "Contato:". Não dá para garantir todo nome: o seu próprio nome dentro do texto da vaga pode passar.
 - A limpeza usa o nome do CV base e padrões brasileiros; um dado escrito de forma incomum pode escapar.
 - Grátis: 50 pedidos por dia e 20 por minuto. A lista de modelos muda; troque em `OPENROUTER_MODELOS`.
 
