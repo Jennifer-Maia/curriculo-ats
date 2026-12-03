@@ -1,4 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import type { RepositorioCandidaturas } from '../dados/candidaturas'
+import { dataBR, ROTULO_STATUS, type Candidatura } from '../dominio/candidaturas'
+import { foiEnviada } from '../dominio/organizar'
 import type { RepositorioPreferencias } from '../dados/preferencias'
 import { aderencia, type Preferencias } from '../dominio/preferencias'
 import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
@@ -19,6 +22,7 @@ type Props = {
   repoEvidencias: RepositorioEvidencias
   repoAvaliacoes: RepositorioAvaliacoes
   repoPreferencias: RepositorioPreferencias
+  repoCandidaturas: RepositorioCandidaturas
   aoVoltar?: () => void
   aoAdaptar?: () => void
 }
@@ -44,14 +48,16 @@ type Dados = {
   evidencias: RequisitoConferido[]
   avaliacao: AvaliacaoIA | null
   prefs: Preferencias | null
+  candidatura: Candidatura | null
 }
 
 const mesAtual = () => new Date().toISOString().slice(0, 7)
 
 export default function Vaga(props: Props) {
-  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias, aoVoltar, aoAdaptar } = props
+  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias, repoCandidaturas, aoVoltar, aoAdaptar } = props
   const [dados, setDados] = useState<Dados | null>(null)
   const [analisando, setAnalisando] = useState(false)
+  const [marcando, setMarcando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const idNota = useId()
   const idPalavras = useId()
@@ -66,9 +72,10 @@ export default function Vaga(props: Props) {
       repoAvaliacoes.carregar(idVaga),
       // preferências são extra: se falhar, a tela abre sem elas
       repoPreferencias.carregar().catch(() => null),
+      repoCandidaturas.daVaga(idVaga),
     ])
-      .then(([vaga, salvo, evidencias, avaliacao, prefs]) => {
-        if (ativo) setDados({ vaga, cv: salvo?.cv ?? null, evidencias, avaliacao, prefs })
+      .then(([vaga, salvo, evidencias, avaliacao, prefs, candidatura]) => {
+        if (ativo) setDados({ vaga, cv: salvo?.cv ?? null, evidencias, avaliacao, prefs, candidatura })
       })
       .catch(() => {
         if (ativo) setErro('Não deu para abrir a vaga. Confira sua conexão e tente de novo.')
@@ -76,7 +83,7 @@ export default function Vaga(props: Props) {
     return () => {
       ativo = false
     }
-  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias])
+  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoPreferencias, repoCandidaturas])
 
   const analise = useMemo(() => {
     if (!dados?.vaga || !dados.cv || (dados.evidencias.length === 0 && !dados.avaliacao)) return null
@@ -105,7 +112,7 @@ export default function Vaga(props: Props) {
         }),
       ])
       const evidencias = conferirLigacoes(requisitos, ligacao.ligacoes, cv)
-      setDados({ ...dados, evidencias, avaliacao })
+      setDados((d) => d && { ...d, evidencias, avaliacao })
       await Promise.all([repoEvidencias.salvar(idVaga, evidencias), repoAvaliacoes.salvar(idVaga, avaliacao)]).catch(() => {
         setErro('A análise foi feita, mas não deu para salvar. Ela some se você sair da tela.')
       })
@@ -113,6 +120,19 @@ export default function Vaga(props: Props) {
       setErro(e instanceof ErroIA ? e.message : 'Não deu para analisar agora. Tente de novo.')
     } finally {
       setAnalisando(false)
+    }
+  }
+
+  async function marcar(status: 'salva' | 'desisti') {
+    setErro(null)
+    setMarcando(true)
+    try {
+      const candidatura = await repoCandidaturas.marcar(idVaga, status)
+      setDados((d) => d && { ...d, candidatura })
+    } catch {
+      setErro('Não deu para salvar sua escolha. Tente de novo.')
+    } finally {
+      setMarcando(false)
     }
   }
 
@@ -131,7 +151,7 @@ export default function Vaga(props: Props) {
     )
   }
 
-  const { vaga, cv, evidencias } = dados
+  const { vaga, cv, evidencias, candidatura } = dados
   if (!vaga) {
     return (
       <main className="pagina">
@@ -169,6 +189,31 @@ export default function Vaga(props: Props) {
           {erro}
         </p>
       )}
+
+      <section className="decisao" aria-label="Sua decisão">
+        {candidatura && foiEnviada(candidatura.status) ? (
+          <p className="registrada">
+            ✓ Candidatura registrada em {dataBR(candidatura.data)} · {ROTULO_STATUS[candidatura.status]}
+          </p>
+        ) : (
+          <>
+            {candidatura?.status === 'salva' && <p className="registrada">✓ Está em "Para candidatar"</p>}
+            {candidatura?.status === 'desisti' && <p className="vazio">Está em "Descartadas"</p>}
+            <div className="acoes-sugestao">
+              {candidatura?.status !== 'salva' && (
+                <button type="button" className="botao-secundario" disabled={marcando} onClick={() => marcar('salva')}>
+                  Quero me candidatar
+                </button>
+              )}
+              {candidatura?.status !== 'desisti' && (
+                <button type="button" className="botao-secundario" disabled={marcando} onClick={() => marcar('desisti')}>
+                  Não dá match
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
 
       {ader && ader.total > 0 && (
         <section className="aderencia" aria-label="Combina com você">

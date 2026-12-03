@@ -57,6 +57,7 @@ function servicos(salva: Adaptacao | null = null) {
     salvar: vi.fn(),
   }
   const repoAvaliacoes: RepositorioAvaliacoes = {
+    vagasAnalisadas: vi.fn(),
     carregar: vi.fn().mockResolvedValue({ nota: 60, resumo: '', achados: [] }),
     salvar: vi.fn(),
   }
@@ -73,6 +74,7 @@ function servicos(salva: Adaptacao | null = null) {
     listar: vi.fn(),
     daVaga: vi.fn().mockResolvedValue(null),
     mudarStatus: vi.fn(),
+    marcar: vi.fn(),
   }
   return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas }
 }
@@ -200,6 +202,13 @@ describe('Tela Adaptar', () => {
     render(<Adaptar idVaga="v1" {...s} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Registrar candidatura' }))
     expect(s.repoCandidaturas.registrar).toHaveBeenCalledWith('v1', null)
+  })
+
+  it('vaga em "Para candidatar" ainda mostra o botão de registrar', async () => {
+    const s = servicos()
+    vi.mocked(s.repoCandidaturas.daVaga).mockResolvedValue({ ...candidatura('v1', null), status: 'salva' })
+    render(<Adaptar idVaga="v1" {...s} />)
+    expect(await screen.findByRole('button', { name: 'Registrar candidatura' })).toBeInTheDocument()
   })
 
   it('se já registrou, mostra o status em vez do botão', async () => {

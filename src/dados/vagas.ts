@@ -12,6 +12,8 @@ export interface RepositorioVagas {
   /** Vagas mais recentes primeiro. */
   listar(): Promise<VagaResumo[]>
   obter(id: string): Promise<VagaSalva | null>
+  /** Apaga a vaga e tudo ligado a ela (análise, CVs adaptados, candidatura). */
+  excluir(id: string): Promise<void>
 }
 
 type LinhaVaga = {
@@ -53,7 +55,7 @@ export function repositorioVagasSupabase(supabase: SupabaseClient): RepositorioV
         .from('vagas')
         .select('id, cargo, empresa, criado_em')
         .order('criado_em', { ascending: false })
-        .limit(50)
+        .limit(1000)
       if (error) throw error
       return (data ?? []).map((l) => ({
         id: l.id,
@@ -61,6 +63,10 @@ export function repositorioVagasSupabase(supabase: SupabaseClient): RepositorioV
         empresa: l.empresa ?? '',
         criadoEm: l.criado_em,
       }))
+    },
+    async excluir(id) {
+      const { error } = await supabase.from('vagas').delete().eq('id', id)
+      if (error) throw error
     },
     async obter(id) {
       const { data, error } = await supabase.from('vagas').select('*').eq('id', id).maybeSingle<LinhaVaga>()

@@ -16,6 +16,7 @@ function repo(): RepositorioCandidaturas {
     listar: vi.fn().mockResolvedValue(lista),
     daVaga: vi.fn(),
     mudarStatus: vi.fn().mockResolvedValue(undefined),
+    marcar: vi.fn(),
   }
 }
 

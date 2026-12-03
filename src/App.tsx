@@ -2,6 +2,7 @@ import { useState } from 'react'
 import './App.css'
 import { useSessao } from './auth/useSessao'
 import { pegarCompartilhamentoPendente, type Compartilhamento } from './compartilhar'
+import type { Grupo } from './dominio/organizar'
 import type { Servicos } from './servicos'
 import Entrar from './telas/Entrar'
 import Inicio from './telas/Inicio'
@@ -29,6 +30,8 @@ export default function App({ servicos }: { servicos: Servicos }) {
   // Vaga compartilhada pelo Android (fica guardada até sair da Nova vaga, mesmo se precisar logar antes).
   const [compartilhado, setCompartilhado] = useState<Compartilhamento | null>(() => pegarCompartilhamentoPendente())
   const [tela, setTela] = useState<Tela>(() => (compartilhado ? { nome: 'nova-vaga' } : { nome: 'inicio' }))
+  // Guardada aqui para voltar na mesma aba depois de abrir uma vaga.
+  const [aba, setAba] = useState<Grupo | null>(null)
   const inicio = () => setTela({ nome: 'inicio' })
   const esquecerCompartilhado = () => {
     pegarCompartilhamentoPendente.limpar()
@@ -77,6 +80,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoEvidencias={evidencias}
           repoAvaliacoes={avaliacoes}
           repoPreferencias={preferencias}
+          repoCandidaturas={candidaturas}
           aoVoltar={inicio}
           aoAdaptar={() => setTela({ nome: 'adaptar', id: tela.id })}
         />
@@ -105,6 +109,9 @@ export default function App({ servicos }: { servicos: Servicos }) {
           usuario={sessao.usuario}
           repoVagas={vagas}
           repoCandidaturas={candidaturas}
+          repoAvaliacoes={avaliacoes}
+          aba={aba}
+          aoMudarAba={setAba}
           aoSair={() => void auth.sair().catch(() => {})}
           aoAbrirCvBase={() => setTela({ nome: 'cv-base' })}
           aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}

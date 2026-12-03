@@ -29,14 +29,15 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
     vagas: {
       criar: vi.fn(),
       listar: vi.fn().mockResolvedValue(opcoes.vagas ?? []),
+      excluir: vi.fn(),
       obter: vi.fn().mockResolvedValue(null),
     },
     evidencias: { carregar: vi.fn().mockResolvedValue([]), salvar: vi.fn() },
-    avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn() },
+    avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn(), vagasAnalisadas: vi.fn().mockResolvedValue([]) },
     adaptacoes: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
     melhorias: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
     preferencias: { carregar: vi.fn().mockResolvedValue(PREFERENCIAS_VAZIAS), salvar: vi.fn() },
-    candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn(), mudarStatus: vi.fn() },
+    candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn().mockResolvedValue(null), mudarStatus: vi.fn(), marcar: vi.fn() },
   }
   render(<App servicos={servicos} />)
   return { servicos, emitir: (u: Usuario | null) => ouvinte?.(u) }

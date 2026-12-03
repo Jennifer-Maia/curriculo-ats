@@ -5,6 +5,8 @@ import type { AvaliacaoIA } from '../dominio/tipos'
 export interface RepositorioAvaliacoes {
   carregar(idVaga: string): Promise<AvaliacaoIA | null>
   salvar(idVaga: string, avaliacao: AvaliacaoIA): Promise<void>
+  /** Ids das vagas que já foram analisadas. */
+  vagasAnalisadas(): Promise<string[]>
 }
 
 export function repositorioAvaliacoesSupabase(supabase: SupabaseClient): RepositorioAvaliacoes {
@@ -17,6 +19,11 @@ export function repositorioAvaliacoesSupabase(supabase: SupabaseClient): Reposit
         .maybeSingle()
       if (error) throw error
       return data ? { nota: data.nota, resumo: data.resumo, achados: data.achados } : null
+    },
+    async vagasAnalisadas() {
+      const { data, error } = await supabase.from('avaliacoes_ia').select('vaga_id').limit(1000)
+      if (error) throw error
+      return (data ?? []).map((l) => l.vaga_id as string)
     },
     async salvar(idVaga, a) {
       const { error } = await supabase

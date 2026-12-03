@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { foiEnviada } from '../dominio/organizar'
 import type { RepositorioCandidaturas } from '../dados/candidaturas'
 import {
   contarPorStatus,
@@ -26,7 +27,7 @@ export default function Candidaturas({ repo, aoVoltar, aoAbrirVaga }: Props) {
     let ativo = true
     repo
       .listar()
-      .then((l) => ativo && setLista(l))
+      .then((l) => ativo && setLista(l.filter((c) => foiEnviada(c.status))))
       .catch(() => ativo && setErro('Não deu para carregar suas candidaturas. Confira a conexão.'))
     return () => {
       ativo = false

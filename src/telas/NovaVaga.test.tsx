@@ -23,7 +23,7 @@ const extraida: VagaExtraida = {
 
 function servicos() {
   const ia: ClienteIA = { chamar: vi.fn().mockResolvedValue(extraida) }
-  const repo: RepositorioVagas = { criar: vi.fn().mockResolvedValue('vaga-1'), listar: vi.fn(), obter: vi.fn() }
+  const repo: RepositorioVagas = { criar: vi.fn().mockResolvedValue('vaga-1'), listar: vi.fn(), obter: vi.fn(), excluir: vi.fn() }
   return { ia, repo }
 }
 

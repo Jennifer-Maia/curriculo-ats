@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import Inicio from './Inicio'
+import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
 import type { RepositorioVagas } from '../dados/vagas'
 import type { RepositorioCandidaturas } from '../dados/candidaturas'
 import type { Candidatura } from '../dominio/candidaturas'
@@ -25,6 +26,9 @@ function montar(lista: Candidatura[]) {
     usuario: { id: 'u', email: 'a@b.c', nome: 'Ana' },
     repoVagas,
     repoCandidaturas,
+    repoAvaliacoes: { vagasAnalisadas: vi.fn().mockResolvedValue([]) } as unknown as RepositorioAvaliacoes,
+    aba: null,
+    aoMudarAba: vi.fn(),
     aoSair: vi.fn(),
     aoAbrirCvBase: vi.fn(),
     aoAbrirCandidaturas: vi.fn(),
@@ -45,6 +49,11 @@ describe('Início', () => {
     expect(itens[0]).toHaveTextContent('Cargo 1')
     expect(itens[0]).toHaveTextContent('Entrevista')
     expect(itens[0]).toHaveTextContent('Nota 88')
+  })
+
+  it('vaga só salva ou descartada não aparece como candidatura', async () => {
+    montar([cand(1, { status: 'salva' }), cand(2, { status: 'desisti' })])
+    expect(await screen.findByText(/Nenhuma candidatura ainda/)).toBeInTheDocument()
   })
 
   it('tocar numa candidatura abre a vaga; "Ver todas" abre a lista', async () => {
