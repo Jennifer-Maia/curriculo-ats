@@ -25,6 +25,7 @@ const SISTEMA = `Você lê descrições de vagas de emprego e organiza as inform
 export const extrairVaga: Acao<{ texto: string }, z.infer<typeof esquemaVaga>> = {
   entrada: z.object({ texto: z.string().trim().min(50).max(40_000) }),
   saida: esquemaVaga,
+  podeReserva: true,
   montar: ({ texto }) => ({
     sistema: SISTEMA,
     mensagem: `Descrição da vaga:\n"""\n${texto}\n"""`,

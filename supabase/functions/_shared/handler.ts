@@ -1,4 +1,5 @@
 import type { Acoes } from './acoes.ts'
+import { anonimizar } from './anonimizar.ts'
 import type { Provedor } from './provedor.ts'
 
 /** Tudo que vem de fora (Supabase, Claude) entra por aqui — nos testes, versões falsas. */
@@ -93,7 +94,9 @@ export function criarHandler(deps: Dependencias) {
     let bruto: unknown
     const inicio = Date.now()
     try {
-      bruto = await deps.provedor.gerar(acao.montar(entrada.data), acao.saida)
+      const pedido = acao.montar(entrada.data)
+      if (acao.podeReserva) pedido.anonimo = acao.montar(anonimizar(entrada.data)).mensagem
+      bruto = await deps.provedor.gerar(pedido, acao.saida)
       console.log(JSON.stringify({ acao: nome, ms: Date.now() - inicio, ok: true }))
     } catch (e) {
       const nomeErro = (e as { name?: string })?.name

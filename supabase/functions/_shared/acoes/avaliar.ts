@@ -39,6 +39,7 @@ const SISTEMA = `Você é recrutador(a) técnico(a) e avalia um currículo (CV) 
 export const avaliar: Acao<z.infer<typeof entrada>, z.infer<typeof saida>> = {
   entrada,
   saida,
+  podeReserva: true,
   montar: ({ cv, vaga }) => ({
     sistema: SISTEMA,
     mensagem: [

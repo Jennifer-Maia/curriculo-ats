@@ -48,6 +48,7 @@ Para cada mudança: "motivo" curto (qual requisito ou palavra-chave da vaga ela 
 export const sugerir: Acao<z.infer<typeof entrada>, z.infer<typeof saida>> = {
   entrada,
   saida,
+  podeReserva: true,
   montar: ({ cv, vaga, comprovados, faltas }) => ({
     sistema: SISTEMA,
     mensagem: [

@@ -55,6 +55,7 @@ Priorize os achados do app.`
 export const melhorarCv: Acao<z.infer<typeof entradaMelhorar>, z.infer<typeof saidaMelhorar>> = {
   entrada: entradaMelhorar,
   saida: saidaMelhorar,
+  podeReserva: true,
   montar: ({ cv, achados }) => ({
     sistema: SISTEMA_MELHORAR,
     mensagem: [
@@ -90,6 +91,7 @@ Devolva só o texto novo em "depois".`
 export const reescreverComResposta: Acao<z.infer<typeof entradaResposta>, z.infer<typeof saidaResposta>> = {
   entrada: entradaResposta,
   saida: saidaResposta,
+  podeReserva: true,
   montar: ({ cv, antes, problema, pergunta, resposta }) => ({
     sistema: SISTEMA_RESPOSTA,
     mensagem: [

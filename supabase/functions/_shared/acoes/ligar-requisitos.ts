@@ -37,6 +37,7 @@ Devolva uma ligação para cada requisito, usando o mesmo "indice".`
 export const ligarRequisitos: Acao<z.infer<typeof entrada>, z.infer<typeof saida>> = {
   entrada,
   saida,
+  podeReserva: true,
   montar: ({ cv, requisitos }) => ({
     sistema: SISTEMA,
     mensagem: [

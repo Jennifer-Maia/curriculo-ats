@@ -1,0 +1,23 @@
+# 0003 — IA reserva grátis (OpenRouter)
+
+Data: 2026-12-03 · Status: aceita
+
+## Decisão
+
+Se o Gemini estiver sem cota, ocupado ou lento, o app tenta modelos grátis do OpenRouter.
+
+- **Só grátis:** o código ignora modelo que não termine em `:free`.
+- **Sem dados pessoais:** nome, contato, cidade, CPF, RG, CEP, datas completas e links são trocados por
+  `[removido]` antes do envio, porque esses modelos podem treinar com o conteúdo.
+- **Importar CV** nunca usa a reserva, porque precisa dos dados pessoais.
+- Resposta fora do formato ou com a marca `[removido]` é descartada.
+
+## Limites conhecidos
+
+- Empresas, cargos, datas de emprego e projetos continuam no texto (a análise precisa deles).
+- A limpeza usa o nome do CV base e padrões brasileiros; um dado escrito de forma incomum pode escapar.
+- Grátis: 50 pedidos por dia e 20 por minuto. A lista de modelos muda; troque em `OPENROUTER_MODELOS`.
+
+## Recusados
+
+DeepSeek pago (só grátis por ora) e OmniRoute (precisa ficar ligado; risco para contas de terceiros).

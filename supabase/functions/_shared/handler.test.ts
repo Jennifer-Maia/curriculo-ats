@@ -111,6 +111,18 @@ describe('handler da função de IA', () => {
     expect(r.corpo.erro).toBe('ocupada')
   })
 
+  it('reserva recebe versão sem dados pessoais só quando a ação permite', async () => {
+    const gerar = vi.fn().mockResolvedValue({})
+    const d = deps({ provedor: { gerar } })
+    const corpo = { acao: 'eco', entrada: { texto: 'fale com ana@ex.com' } }
+    await criarHandler(d)(pedido(corpo))
+    expect(gerar.mock.calls[0][0].anonimo).toBeUndefined()
+    const eco = { ...d.acoes.eco, podeReserva: true as const }
+    await criarHandler({ ...d, acoes: { eco } })(pedido(corpo))
+    expect(gerar.mock.calls[1][0].anonimo).not.toContain('ana@ex.com')
+    expect(gerar.mock.calls[1][0].mensagem).toContain('ana@ex.com')
+  })
+
   it('cota da IA esgotada → 429 com mensagem própria', async () => {
     const semCota = Object.assign(new Error('cota'), { name: 'IASemCota' })
     const d = deps({ provedor: { gerar: vi.fn().mockRejectedValue(semCota) } })
