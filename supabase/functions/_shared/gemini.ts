@@ -75,16 +75,16 @@ const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 export function provedorGemini(
   cliente: ClienteGemini,
   modelos: string | string[],
-  opcoes: { esperaMs?: number } = {},
+  opcoes: { esperaMs?: number; voltas?: number; tempoMs?: number } = {},
 ): Provedor {
   const lista = Array.isArray(modelos) ? modelos : [modelos]
   const esperaMs = opcoes.esperaMs ?? 1500
   return {
     async gerar(pedido, esquema) {
-      const prazo = AbortSignal.timeout(TEMPO_MAXIMO_MS)
+      const prazo = AbortSignal.timeout(opcoes.tempoMs ?? TEMPO_MAXIMO_MS)
       let ultimoErro: unknown
       let pendentes = lista
-      for (let volta = 0; volta < VOLTAS && pendentes.length > 0; volta++) {
+      for (let volta = 0; volta < (opcoes.voltas ?? VOLTAS) && pendentes.length > 0; volta++) {
         const tentarDeNovo: string[] = []
         for (const [i, modelo] of pendentes.entries()) {
           if (volta > 0 || i > 0) await esperar(esperaMs * 2 ** volta)

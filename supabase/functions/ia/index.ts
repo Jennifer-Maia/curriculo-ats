@@ -2,6 +2,8 @@
 // Segredos (Supabase → Edge Functions → Secrets):
 //   IA_PROVEDOR = gemini (padrão) ou claude
 //   GEMINI_API_KEY (se gemini) ou ANTHROPIC_API_KEY (se claude)
+//   OPENROUTER_API_KEY (opcional): liga a reserva grátis. OPENROUTER_MODELOS troca a lista (só ":free").
+//   IA_PROVEDOR = openrouter usa só a reserva (para testar).
 //   Opcionais: IA_MODELO (padrão por provedor), IA_MODELOS_RESERVA (Gemini; padrão gemini-3.1-flash-lite),
 //   IA_LIMITE_DIARIO (padrão 50).
 import Anthropic from '@anthropic-ai/sdk'
@@ -11,6 +13,7 @@ import { ACOES } from '../_shared/registro.ts'
 import { criarHandler } from '../_shared/handler.ts'
 import { provedorClaude } from '../_shared/claude.ts'
 import { provedorGemini } from '../_shared/gemini.ts'
+import { comReserva, MODELOS_GRATIS, provedorOpenRouter, TEMPO_PRINCIPAL_MS } from '../_shared/openrouter.ts'
 import type { Provedor } from '../_shared/provedor.ts'
 
 const URL_SUPABASE = Deno.env.get('SUPABASE_URL')!
@@ -27,10 +30,15 @@ function escolherProvedor(): Provedor {
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean)
-  return provedorGemini(new GoogleGenAI({ apiKey: Deno.env.get('GEMINI_API_KEY') }), [
-    modelo ?? 'gemini-3.8-flash',
-    ...reservas,
-  ])
+  const cliente = new GoogleGenAI({ apiKey: Deno.env.get('GEMINI_API_KEY') })
+  const modelos = [modelo ?? 'gemini-3.8-flash', ...reservas]
+  const paciente = provedorGemini(cliente, modelos)
+  const chave = Deno.env.get('OPENROUTER_API_KEY')?.trim()
+  if (!chave) return paciente
+  const lista = Deno.env.get('OPENROUTER_MODELOS')?.split(',').map((m) => m.trim()).filter(Boolean) ?? MODELOS_GRATIS
+  const gratis = provedorOpenRouter(chave, lista)
+  if (Deno.env.get('IA_PROVEDOR') === 'openrouter') return gratis
+  return comReserva(provedorGemini(cliente, modelos, { voltas: 1, tempoMs: TEMPO_PRINCIPAL_MS }), paciente, gratis)
 }
 
 const provedor = escolherProvedor()

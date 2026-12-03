@@ -41,3 +41,7 @@ describe('ação extrair-cv', () => {
     expect(p.sistema).toMatch(/não invente/i)
   })
 })
+
+it('importar CV nunca vai para a IA reserva (tem dados pessoais)', () => {
+  expect(extrairCv.podeReserva).toBeUndefined()
+})
