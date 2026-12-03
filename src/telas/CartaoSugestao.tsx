@@ -17,8 +17,10 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
   aoMudar: (s: S) => void
   /** Conteúdo extra (ex.: pergunta para a pessoa) entre o motivo e os botões. */
   extra?: ReactNode
+  /** Abre as perguntas sobre o que não está no CV base (só quando bloqueada). */
+  aoResponder?: () => void
 }) {
-  const { cv, s, aoMudar, extra } = props
+  const { cv, s, aoMudar, extra, aoResponder } = props
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(textoFinal(s))
   const idTexto = useId()
@@ -39,8 +41,8 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
       {s.motivo && <p className="motivo">Por quê: {s.motivo}</p>}
       {s.estado === 'bloqueada' && (
         <p className="aviso-bloqueio">
-          Precisa de confirmação: não achei no seu CV base — {s.faltando.join(', ')}. Edite para tirar, ou confirme se é
-          verdade.
+          Precisa de confirmação: não achei no seu CV base — {s.faltando.join(', ')}.{' '}
+          {aoResponder ? 'Diga o que é verdade e eu reescrevo.' : 'Edite para tirar, ou confirme se é verdade.'}
         </p>
       )}
 
@@ -69,9 +71,16 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
       ) : (
         <div className="acoes-sugestao">
           {s.estado === 'bloqueada' ? (
-            <button type="button" className="botao-secundario" onClick={() => aoMudar({ ...s, estado: 'aceita' })}>
-              É verdade, aceitar
-            </button>
+            <>
+              {aoResponder && (
+                <button type="button" className="botao-principal" onClick={aoResponder}>
+                  Responder e reescrever
+                </button>
+              )}
+              <button type="button" className="botao-secundario" onClick={() => aoMudar({ ...s, estado: 'aceita' })}>
+                {aoResponder ? 'É tudo verdade, aceitar' : 'É verdade, aceitar'}
+              </button>
+            </>
           ) : (
             !resolvida &&
             !semMudanca && (
