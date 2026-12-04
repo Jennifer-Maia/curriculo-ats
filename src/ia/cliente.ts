@@ -18,7 +18,7 @@ export interface ClienteIA {
 export type FuncoesSupabase = Pick<SupabaseClient['functions'], 'invoke'>
 
 /** Lê o corpo de erro da função ({ erro, mensagem }), se houver. */
-async function lerErro(error: unknown): Promise<ErroIA> {
+export async function lerErro(error: unknown): Promise<ErroIA> {
   const contexto = (error as { context?: unknown })?.context
   if (contexto instanceof Response) {
     try {

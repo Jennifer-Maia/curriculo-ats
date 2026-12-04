@@ -20,13 +20,14 @@ type Props = {
   aoAbrirCandidaturas: () => void
   aoAbrirPreferencias: () => void
   aoNovaVaga: () => void
+  aoAbrirSugeridas: () => void
   aoAbrirVaga: (id: string) => void
 }
 
 const RECENTES = 5
 
 export default function Inicio(props: Props) {
-  const { usuario, repoVagas, repoCandidaturas, repoAvaliacoes, aba, aoMudarAba, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoAbrirPreferencias, aoNovaVaga, aoAbrirVaga } = props
+  const { usuario, repoVagas, repoCandidaturas, repoAvaliacoes, aba, aoMudarAba, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoAbrirPreferencias, aoNovaVaga, aoAbrirSugeridas, aoAbrirVaga } = props
   const [candidaturas, setCandidaturas] = useState<Candidatura[] | null>(null)
   const [erroCand, setErroCand] = useState(false)
 
@@ -55,6 +56,10 @@ export default function Inicio(props: Props) {
 
       <button type="button" className="botao-principal" onClick={aoNovaVaga}>
         Nova vaga
+      </button>
+
+      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirSugeridas}>
+        Vagas sugeridas
       </button>
 
       <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirCvBase}>

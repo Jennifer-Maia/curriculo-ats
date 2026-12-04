@@ -13,6 +13,8 @@ import Adaptar from './telas/Adaptar'
 import Candidaturas from './telas/Candidaturas'
 import Preferencias from './telas/Preferencias'
 import MelhorarCv from './telas/MelhorarCv'
+import VagasSugeridas from './telas/VagasSugeridas'
+import { textoDaSugestao, type VagaSugerida } from './dados/sugestoes'
 
 type Tela =
   | { nome: 'inicio' }
@@ -23,15 +25,18 @@ type Tela =
   | { nome: 'candidaturas' }
   | { nome: 'preferencias' }
   | { nome: 'melhorar' }
+  | { nome: 'sugeridas' }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias, melhorias } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias, melhorias, sugestoes } = servicos
   const sessao = useSessao(auth)
   // Vaga compartilhada pelo Android (fica guardada até sair da Nova vaga, mesmo se precisar logar antes).
   const [compartilhado, setCompartilhado] = useState<Compartilhamento | null>(() => pegarCompartilhamentoPendente())
   const [tela, setTela] = useState<Tela>(() => (compartilhado ? { nome: 'nova-vaga' } : { nome: 'inicio' }))
   // Guardada aqui para voltar na mesma aba depois de abrir uma vaga.
   const [aba, setAba] = useState<Grupo | null>(null)
+  // Sugestão da Sólides sendo trazida para a Nova vaga (vira "trazida" só quando a vaga é salva).
+  const [sugestao, setSugestao] = useState<VagaSugerida | null>(null)
   const inicio = () => setTela({ nome: 'inicio' })
   const esquecerCompartilhado = () => {
     pegarCompartilhamentoPendente.limpar()
@@ -58,14 +63,19 @@ export default function App({ servicos }: { servicos: Servicos }) {
           ia={ia}
           repo={vagas}
           buscador={servicos.buscarVaga}
-          textoInicial={compartilhado?.texto}
-          linkInicial={compartilhado?.link}
+          textoInicial={sugestao ? textoDaSugestao(sugestao) : compartilhado?.texto}
+          linkInicial={sugestao ? sugestao.link : compartilhado?.link}
           aoVoltar={() => {
             esquecerCompartilhado()
-            inicio()
+            if (sugestao) {
+              setSugestao(null)
+              setTela({ nome: 'sugeridas' })
+            } else inicio()
           }}
           aoSalvar={(id) => {
             esquecerCompartilhado()
+            if (sugestao) void sugestoes.decidir(sugestao.id, 'trazida').catch(() => {})
+            setSugestao(null)
             setTela({ nome: 'vaga', id })
           }}
         />
@@ -99,6 +109,18 @@ export default function App({ servicos }: { servicos: Servicos }) {
           aoVoltar={() => setTela({ nome: 'vaga', id: tela.id })}
         />
       )
+    case 'sugeridas':
+      return (
+        <VagasSugeridas
+          repo={sugestoes}
+          repoCv={cvBase}
+          aoVoltar={inicio}
+          aoTrazer={(v) => {
+            setSugestao(v)
+            setTela({ nome: 'nova-vaga' })
+          }}
+        />
+      )
     case 'preferencias':
       return <Preferencias repo={preferencias} aoVoltar={inicio} />
     case 'candidaturas':
@@ -117,6 +139,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}
           aoAbrirPreferencias={() => setTela({ nome: 'preferencias' })}
           aoNovaVaga={() => setTela({ nome: 'nova-vaga' })}
+          aoAbrirSugeridas={() => setTela({ nome: 'sugeridas' })}
           aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })}
         />
       )

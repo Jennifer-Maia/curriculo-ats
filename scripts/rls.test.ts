@@ -38,6 +38,29 @@ describe('checarRls', () => {
   })
 })
 
+describe('checarRls: tabela pública (catálogo)', () => {
+  const publica = `
+create table public.vagas_solides (
+  solides_id text primary key
+);
+alter table public.vagas_solides enable row level security;
+create policy "logado lê" on public.vagas_solides for select to authenticated using (true);
+`
+  it('aceita catálogo com RLS e só leitura', () => {
+    expect(checarRls(publica)).toEqual([])
+  })
+
+  it('reclama se o catálogo deixa gravar', () => {
+    const sql = publica.replace('for select', 'for all')
+    expect(checarRls(sql)).toContainEqual({ tabela: 'vagas_solides', problema: 'tabela pública só pode ter regra de leitura' })
+  })
+
+  it('reclama se o catálogo está sem RLS', () => {
+    const sql = publica.replace(/alter table .*;\n/, '')
+    expect(checarRls(sql)).toContainEqual({ tabela: 'vagas_solides', problema: 'RLS não está ligado' })
+  })
+})
+
 describe('migrations do projeto', () => {
   const pasta = join(import.meta.dirname, '..', 'supabase', 'migrations')
   const sql = readdirSync(pasta)
