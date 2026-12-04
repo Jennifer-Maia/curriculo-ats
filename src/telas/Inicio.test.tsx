@@ -34,6 +34,7 @@ function montar(lista: Candidatura[]) {
     aoAbrirCandidaturas: vi.fn(),
     aoAbrirPreferencias: vi.fn(),
     aoNovaVaga: vi.fn(),
+    aoAbrirSugeridas: vi.fn(),
     aoAbrirVaga: vi.fn(),
   }
   render(<Inicio {...props} />)

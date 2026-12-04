@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "deploy:ia": "supabase functions deploy ia --no-verify-jwt --use-api",
-    "deploy:buscar-vaga": "supabase functions deploy buscar-vaga --no-verify-jwt --use-api"
+    "deploy:buscar-vaga": "supabase functions deploy buscar-vaga --no-verify-jwt --use-api",
+    "deploy:buscar-sugestoes": "supabase functions deploy buscar-sugestoes --no-verify-jwt --use-api"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

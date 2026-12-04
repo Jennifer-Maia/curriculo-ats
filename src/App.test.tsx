@@ -5,11 +5,12 @@ import App from './App'
 import type { Autenticacao, Usuario } from './auth/autenticacao'
 import type { Servicos } from './servicos'
 import type { VagaResumo } from './dados/vagas'
+import type { VagaSugerida } from './dados/sugestoes'
 import { PREFERENCIAS_VAZIAS } from './dominio/preferencias'
 
 const usuaria: Usuario = { id: 'u-1', email: 'pessoa@exemplo.com', nome: 'Pessoa Teste' }
 
-function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>; vagas?: VagaResumo[] } = {}) {
+function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>; vagas?: VagaResumo[]; sugeridas?: VagaSugerida[] } = {}) {
   let ouvinte: ((u: Usuario | null) => void) | undefined
   const auth: Autenticacao = {
     sessaoAtual: vi.fn().mockResolvedValue(inicial),
@@ -36,6 +37,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
     avaliacoes: { carregar: vi.fn().mockResolvedValue(null), salvar: vi.fn(), vagasAnalisadas: vi.fn().mockResolvedValue([]) },
     adaptacoes: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
     melhorias: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
+    sugestoes: { listar: vi.fn().mockResolvedValue(opcoes.sugeridas ?? []), decidir: vi.fn(), buscarAgora: vi.fn() },
     preferencias: { carregar: vi.fn().mockResolvedValue(PREFERENCIAS_VAZIAS), salvar: vi.fn() },
     candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn().mockResolvedValue(null), mudarStatus: vi.fn(), marcar: vi.fn() },
   }
@@ -44,6 +46,27 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
 }
 
 describe('App', () => {
+  it('Vagas sugeridas: "Trazer para analisar" abre a Nova vaga com o texto da sugestão', async () => {
+    const sugerida: VagaSugerida = {
+      id: '957028',
+      cargo: 'Engenheiro de Dados Pleno',
+      empresa: 'Empresa X',
+      local: 'Pelotas/RS',
+      contrato: 'CLT',
+      senioridade: 'Pleno',
+      link: 'https://x.vagas.solides.com.br/vaga/957028',
+      descricao: 'Experiência com Databricks e SQL.',
+      publicadaEm: '2026-11-22',
+    }
+    montar(usuaria, { sugeridas: [sugerida] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Vagas sugeridas' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Trazer para analisar' }))
+    expect(await screen.findByLabelText('Texto da vaga')).toHaveValue(
+      'Engenheiro de Dados Pleno\nEmpresa X\nPelotas/RS · CLT\n\nExperiência com Databricks e SQL.',
+    )
+    expect(screen.getByLabelText('Link da vaga (opcional)')).toHaveValue('https://x.vagas.solides.com.br/vaga/957028')
+  })
+
   it('sem login, mostra a tela Entrar com o botão do Google', async () => {
     montar(null)
     expect(await screen.findByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
