@@ -11,17 +11,28 @@ export type VagaSugerida = {
   link: string
   descricao: string
   publicadaEm: string | null
+  /** De onde veio a vaga (spec 0009). */
+  fonte: Fonte
+  /** Faixa salarial, quando a vaga informa; senão vazio. */
+  salario: string
 }
+
+export type Fonte = 'solides' | 'gupy'
+
+export const NOME_FONTE: Record<Fonte, string> = { solides: 'Sólides', gupy: 'Gupy' }
+
+/** Resultado do "Buscar agora": vagas novas e as fontes que não responderam. */
+export type ResultadoBusca = { novas: number; falhas: Fonte[] }
 
 export type Decisao = 'trazida' | 'descartada'
 
-/** Vagas sugeridas da Sólides (spec 0008). Nos testes, uma versão falsa. */
+/** Vagas sugeridas da Sólides e da Gupy (specs 0008 e 0009). Nos testes, uma versão falsa. */
 export interface RepositorioSugestoes {
   /** Sugestões dos últimos 60 dias que a pessoa ainda não trouxe nem descartou. */
   listar(): Promise<VagaSugerida[]>
   decidir(id: string, decisao: Decisao): Promise<void>
-  /** Busca agora na Sólides; devolve quantas vagas novas entraram. */
-  buscarAgora(): Promise<number>
+  /** Busca agora na Sólides e na Gupy; devolve quantas vagas novas entraram e quais fontes falharam. */
+  buscarAgora(): Promise<ResultadoBusca>
 }
 
 const DIAS = 60
@@ -33,7 +44,7 @@ export function repositorioSugestoesSupabase(supabase: SupabaseClient, funcoes: 
       const [vagas, decisoes] = await Promise.all([
         supabase
           .from('vagas_solides')
-          .select('solides_id, cargo, empresa, local, contrato, senioridade, link, descricao, publicada_em')
+          .select('solides_id, cargo, empresa, local, contrato, senioridade, link, descricao, publicada_em, fonte, salario')
           .gte('encontrada_em', desde)
           .order('encontrada_em', { ascending: false })
           .limit(300),
@@ -54,6 +65,8 @@ export function repositorioSugestoesSupabase(supabase: SupabaseClient, funcoes: 
           link: l.link,
           descricao: l.descricao,
           publicadaEm: l.publicada_em,
+          fonte: l.fonte === 'gupy' ? 'gupy' : 'solides',
+          salario: l.salario ?? '',
         }))
     },
     async decidir(id, decisao) {
@@ -65,7 +78,8 @@ export function repositorioSugestoesSupabase(supabase: SupabaseClient, funcoes: 
     async buscarAgora() {
       const { data, error } = await funcoes.invoke('buscar-sugestoes', { body: {} })
       if (error) throw await lerErro(error)
-      return (data as { resultado: { novas: number } }).resultado.novas
+      const { novas, falhas } = (data as { resultado: { novas: number; falhas?: string[] } }).resultado
+      return { novas, falhas: (falhas ?? []).filter((f): f is Fonte => f === 'solides' || f === 'gupy') }
     },
   }
 }

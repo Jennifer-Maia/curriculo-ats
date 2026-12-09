@@ -46,7 +46,7 @@ análise, feita só quando a vaga é trazida.
 
 ## Fora desta spec
 
-- Outras plataformas (LinkedIn, Gupy, Pandapé, Abler, Totvs): não há MCP oficial para candidatos hoje; os do LinkedIn são de terceiros e usam a sessão da conta (risco de bloqueio).
+- Outras plataformas (LinkedIn, Pandapé, Abler, Totvs): não há MCP oficial para candidatos hoje (a Gupy ganhou um em dez/2026: ver spec [0009](0009-vagas-sugeridas-gupy.md)); os do LinkedIn são de terceiros e usam a sessão da conta (risco de bloqueio).
 - Aviso no celular (notificação) quando chegar vaga nova.
 - Editar termos e filtros pela tela (por ora ficam numa configuração no código).
 

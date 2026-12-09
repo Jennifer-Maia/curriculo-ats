@@ -1,10 +1,13 @@
-// Função "buscar-sugestoes" (Supabase Edge Function, Deno): busca vagas novas na Sólides (spec 0008).
+// Função "buscar-sugestoes" (Supabase Edge Function, Deno): busca vagas novas na Sólides (spec 0008)
+// e na Gupy (spec 0009), ao mesmo tempo; uma fonte fora do ar não derruba a outra.
 // Chamada pelo agendamento diário (header x-segredo-cron) ou pelo botão "Buscar agora" (pessoa logada).
-// Sem IA. A lógica está em _shared/sugestoes-solides.ts.
+// Sem IA. A lógica está em _shared/sugestoes-solides.ts e _shared/sugestoes-gupy.ts.
 import { createClient } from '@supabase/supabase-js'
+import { clienteMcp } from '../_shared/mcp.ts'
+import { buscarNovasGupy, URL_MCP_GUPY } from '../_shared/sugestoes-gupy.ts'
 import {
+  buscarEmTodas,
   buscarNovas,
-  clienteMcp,
   criarHandlerSugestoes,
   URL_MCP_SOLIDES,
   type LinhaVagaSolides,
@@ -19,6 +22,21 @@ const opcoes = { auth: { persistSession: false, autoRefreshToken: false } }
 // O catálogo só é gravado por aqui (o app só lê).
 const admin = createClient(URL_SUPABASE, CHAVE_SERVICO, opcoes)
 
+/** Dependências de uma fonte: o MCP dela e o catálogo comum. */
+const catalogo = (urlMcp: string) => ({
+  mcp: clienteMcp(urlMcp),
+  async idsConhecidos(ids: string[]) {
+    if (ids.length === 0) return new Set<string>()
+    const { data, error } = await admin.from('vagas_solides').select('solides_id').in('solides_id', ids)
+    if (error) throw error
+    return new Set((data ?? []).map((l) => l.solides_id as string))
+  },
+  async salvar(linhas: LinhaVagaSolides[]) {
+    const { error } = await admin.from('vagas_solides').upsert(linhas, { onConflict: 'solides_id' })
+    if (error) throw error
+  },
+})
+
 Deno.serve(
   criarHandlerSugestoes({
     async autorizado(req) {
@@ -29,18 +47,9 @@ Deno.serve(
       return !error && !!data.user
     },
     buscar: () =>
-      buscarNovas({
-        mcp: clienteMcp(URL_MCP_SOLIDES),
-        async idsConhecidos(ids) {
-          if (ids.length === 0) return new Set()
-          const { data, error } = await admin.from('vagas_solides').select('solides_id').in('solides_id', ids)
-          if (error) throw error
-          return new Set((data ?? []).map((l) => l.solides_id as string))
-        },
-        async salvar(linhas: LinhaVagaSolides[]) {
-          const { error } = await admin.from('vagas_solides').upsert(linhas, { onConflict: 'solides_id' })
-          if (error) throw error
-        },
+      buscarEmTodas({
+        solides: () => buscarNovas(catalogo(URL_MCP_SOLIDES)),
+        gupy: () => buscarNovasGupy(catalogo(URL_MCP_GUPY)),
       }),
   }),
 )

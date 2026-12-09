@@ -1,7 +1,8 @@
 /**
- * Vagas sugeridas da Sólides (spec 0008). Sem IA e sem dado pessoal: para a Sólides vão só os
+ * Vagas sugeridas da Sólides (spec 0008) e o que é comum às fontes (spec 0009). Sem IA e sem dado pessoal: para a Sólides vão só os
  * termos de busca e os filtros. As vagas são públicas e ficam num catálogo comum (vagas_solides).
  */
+import type { Mcp } from './mcp.ts'
 
 export const URL_MCP_SOLIDES = 'https://mcp.solides.com.br/ats/candidate'
 
@@ -41,79 +42,13 @@ export type LinhaVagaSolides = {
   link: string
   descricao: string
   publicada_em: string | null
+  /** 'solides' (padrão no banco) ou 'gupy' (spec 0009). */
+  fonte?: 'solides' | 'gupy'
+  /** Faixa salarial, quando a vaga informa (só a Gupy traz). */
+  salario?: string
 }
 
-export interface Mcp {
-  chamar(ferramenta: string, args: Record<string, unknown>): Promise<unknown>
-}
-
-/** Corpo da resposta (JSON ou SSE) → o JSON que a ferramenta devolveu como texto. */
-export function lerRespostaMcp(corpo: string): unknown {
-  const t = corpo.trim()
-  const json = t.startsWith('{')
-    ? t
-    : t
-        .split('\n')
-        .filter((l) => l.startsWith('data:'))
-        .map((l) => l.slice(5).trim())
-        .join('')
-  const msg = JSON.parse(json) as {
-    result?: { content?: { type: string; text?: string }[]; isError?: boolean }
-    error?: { message?: string }
-  }
-  if (msg.error) throw new Error(msg.error.message ?? 'erro no MCP')
-  const texto = msg.result?.content?.find((c) => c.type === 'text')?.text
-  if (texto === undefined || msg.result?.isError) throw new Error(texto ?? 'resposta vazia do MCP')
-  return JSON.parse(texto)
-}
-
-/** Cliente MCP mínimo (HTTP "streamable"): abre a sessão na primeira chamada. */
-export function clienteMcp(url: string, fazerFetch: typeof fetch = fetch): Mcp {
-  let sessao: Promise<string | null> | null = null
-  let proximoId = 1
-
-  const enviar = (corpo: object, idSessao: string | null) =>
-    fazerFetch(url, {
-      method: 'POST',
-      signal: AbortSignal.timeout(20_000),
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json, text/event-stream',
-        ...(idSessao ? { 'mcp-session-id': idSessao } : {}),
-      },
-      body: JSON.stringify(corpo),
-    })
-
-  async function abrir(): Promise<string | null> {
-    const r = await enviar(
-      {
-        jsonrpc: '2.0',
-        id: proximoId++,
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'curriculo-ats', version: '1' } },
-      },
-      null,
-    )
-    if (!r.ok) throw new Error(`MCP initialize ${r.status}`)
-    const id = r.headers.get('mcp-session-id')
-    await r.body?.cancel()
-    await enviar({ jsonrpc: '2.0', method: 'notifications/initialized' }, id).then((x) => x.body?.cancel())
-    return id
-  }
-
-  return {
-    async chamar(ferramenta, args) {
-      sessao ??= abrir()
-      const id = await sessao
-      const r = await enviar(
-        { jsonrpc: '2.0', id: proximoId++, method: 'tools/call', params: { name: ferramenta, arguments: args } },
-        id,
-      )
-      if (!r.ok) throw new Error(`MCP ${ferramenta} ${r.status}`)
-      return lerRespostaMcp(await r.text())
-    },
-  }
-}
+export { clienteMcp, lerRespostaMcp, type Mcp } from './mcp.ts'
 
 const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -171,6 +106,18 @@ export async function buscarNovas(deps: DependenciasBusca): Promise<{ novas: num
   return { novas: linhas.length }
 }
 
+export type ResultadoBusca = { novas: number; falhas: string[] }
+
+/** Busca em todas as fontes ao mesmo tempo. Uma fonte fora do ar não derruba as outras. */
+export async function buscarEmTodas(fontes: Record<string, () => Promise<{ novas: number }>>): Promise<ResultadoBusca> {
+  const nomes = Object.keys(fontes)
+  const resultados = await Promise.allSettled(nomes.map((n) => fontes[n]()))
+  const falhas = nomes.filter((_, i) => resultados[i].status === 'rejected')
+  if (falhas.length === nomes.length) throw new Error(`nenhuma fonte respondeu: ${falhas.join(', ')}`)
+  const novas = resultados.reduce((t, r) => t + (r.status === 'fulfilled' ? r.value.novas : 0), 0)
+  return { novas, falhas }
+}
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -187,7 +134,7 @@ function responder(status: number, corpo: unknown): Response {
 export type DependenciasHandler = {
   /** Pessoa logada ("Buscar agora") ou o agendamento diário (segredo). */
   autorizado(req: Request): Promise<boolean>
-  buscar(): Promise<{ novas: number }>
+  buscar(): Promise<{ novas: number; falhas?: string[] }>
 }
 
 export function criarHandlerSugestoes(deps: DependenciasHandler) {
@@ -201,7 +148,7 @@ export function criarHandlerSugestoes(deps: DependenciasHandler) {
     } catch {
       return responder(502, {
         erro: 'solides',
-        mensagem: 'Não consegui buscar vagas na Sólides agora. Tente de novo mais tarde.',
+        mensagem: 'Não consegui buscar vagas na Sólides nem na Gupy agora. Tente de novo mais tarde.',
       })
     }
   }
