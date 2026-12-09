@@ -57,6 +57,8 @@ describe('App', () => {
       link: 'https://x.vagas.solides.com.br/vaga/957028',
       descricao: 'Experiência com Databricks e SQL.',
       publicadaEm: '2026-11-22',
+      fonte: 'solides',
+      salario: '',
     }
     montar(usuaria, { sugeridas: [sugerida] })
     await userEvent.click(await screen.findByRole('button', { name: 'Vagas sugeridas' }))

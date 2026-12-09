@@ -16,6 +16,8 @@ const vaga = (id: string, descricao: string, extra: Partial<VagaSugerida> = {}):
   link: `https://x.vagas.solides.com.br/vaga/${id}`,
   descricao,
   publicadaEm: '2026-12-04',
+  fonte: 'solides',
+  salario: '',
   ...extra,
 })
 
@@ -25,7 +27,7 @@ function montar(lista: VagaSugerida[]) {
   const repo = {
     listar: vi.fn().mockResolvedValue(lista),
     decidir: vi.fn().mockResolvedValue(undefined),
-    buscarAgora: vi.fn().mockResolvedValue(2),
+    buscarAgora: vi.fn().mockResolvedValue({ novas: 2, falhas: [] as string[] }),
   } satisfies RepositorioSugestoes
   const repoCv = { carregar: vi.fn().mockResolvedValue({ cv, textoOriginal: '', atualizadoEm: '' }) } as unknown as RepositorioCv
   const aoTrazer = vi.fn()
@@ -64,6 +66,27 @@ describe('Vagas sugeridas', () => {
       'href',
       'https://x.vagas.solides.com.br/vaga/1',
     )
+  })
+
+  it('vaga da Gupy: selo, salário e link "Abrir na Gupy"', async () => {
+    montar([
+      vaga('gupy:9', 'SQL', { fonte: 'gupy', salario: 'R$ 8.000 a R$ 10.000', link: 'https://e.gupy.io/job/x' }),
+      vaga('1', 'SQL'),
+    ])
+    const [gupy, solides] = await screen.findAllByRole('listitem')
+    expect(gupy).toHaveTextContent('Gupy')
+    expect(gupy).toHaveTextContent('R$ 8.000 a R$ 10.000')
+    expect(within(gupy).getByRole('link', { name: 'Abrir na Gupy' })).toHaveAttribute('href', 'https://e.gupy.io/job/x')
+    expect(solides).toHaveTextContent('Sólides')
+    expect(within(solides).getByRole('link', { name: 'Abrir na Sólides' })).toBeInTheDocument()
+  })
+
+  it('"Buscar agora" avisa quando uma fonte falhou', async () => {
+    const { repo } = montar([])
+    repo.buscarAgora.mockResolvedValue({ novas: 1, falhas: ['gupy'] })
+    await screen.findByText(/Nenhuma vaga sugerida/)
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar agora' }))
+    expect(await screen.findByText('1 vaga nova. Não consegui buscar na Gupy agora.')).toBeInTheDocument()
   })
 
   it('"Buscar agora" busca, avisa quantas novas e recarrega', async () => {

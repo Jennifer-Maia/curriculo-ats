@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { RepositorioCv } from '../dados/cv-base'
-import type { Decisao, RepositorioSugestoes, VagaSugerida } from '../dados/sugestoes'
+import { NOME_FONTE, type Decisao, type RepositorioSugestoes, type VagaSugerida } from '../dados/sugestoes'
 import { notaRapida, ordenarSugestoes, type NotaRapida } from '../dominio/nota-rapida'
 import { ErroIA } from '../ia/cliente'
 
@@ -16,7 +16,7 @@ type Item = VagaSugerida & NotaRapida
 const data = (iso: string | null) =>
   iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : ''
 
-/** Vagas sugeridas da Sólides (spec 0008). */
+/** Vagas sugeridas da Sólides e da Gupy (specs 0008 e 0009). */
 export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Props) {
   const [itens, setItens] = useState<Item[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -44,11 +44,13 @@ export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Pro
     setAviso(null)
     setOcupado('buscar')
     try {
-      const novas = await repo.buscarAgora()
-      setAviso(novas === 0 ? 'Nenhuma vaga nova por enquanto.' : novas === 1 ? '1 vaga nova.' : `${novas} vagas novas.`)
+      const { novas, falhas } = await repo.buscarAgora()
+      const quantas = novas === 0 ? 'Nenhuma vaga nova por enquanto.' : novas === 1 ? '1 vaga nova.' : `${novas} vagas novas.`
+      const falhou = falhas.length ? ` Não consegui buscar na ${falhas.map((f) => NOME_FONTE[f]).join(' nem na ')} agora.` : ''
+      setAviso(quantas + falhou)
       setItens(await carregar())
     } catch (e) {
-      setErro(e instanceof ErroIA ? e.message : 'Não consegui buscar vagas na Sólides agora.')
+      setErro(e instanceof ErroIA ? e.message : 'Não consegui buscar vagas agora.')
     } finally {
       setOcupado(null)
     }
@@ -62,8 +64,8 @@ export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Pro
         await repo.decidir(v.id, decisao)
         setItens((l) => l && l.filter((x) => x.id !== v.id))
       } else {
-        const { id, cargo, empresa, local, contrato, senioridade, link, descricao, publicadaEm } = v
-        aoTrazer({ id, cargo, empresa, local, contrato, senioridade, link, descricao, publicadaEm })
+        const { nota: _nota, tem: _tem, falta: _falta, ...vaga } = v
+        aoTrazer(vaga)
       }
     } catch {
       setErro('Não deu para salvar. Tente de novo.')
@@ -82,7 +84,7 @@ export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Pro
           </button>
         </div>
         <p className="subtitulo">
-          Vagas remotas de dados (júnior e pleno) da Sólides, buscadas todo dia às 8h. A nota rápida só compara as
+          Vagas remotas de dados (júnior e pleno) da Sólides e da Gupy, buscadas todo dia às 8h. A nota rápida só compara as
           tecnologias da vaga com o seu CV; a nota ATS de verdade sai ao analisar.
         </p>
       </header>
@@ -106,7 +108,9 @@ export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Pro
               <div className="item-vaga">
                 <strong>{v.cargo || 'Vaga sem título'}</strong>
                 <span>
-                  {[v.empresa, v.contrato, data(v.publicadaEm)].filter(Boolean).join(' · ')}
+                  <span className="selo">{NOME_FONTE[v.fonte]}</span>
+                  {' · '}
+                  {[v.empresa, v.contrato, v.salario, data(v.publicadaEm)].filter(Boolean).join(' · ')}
                   {v.nota !== null && (
                     <>
                       {' · '}
@@ -125,7 +129,7 @@ export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Pro
                 </button>
                 {v.link && (
                   <a className="botao-secundario" href={v.link} target="_blank" rel="noreferrer">
-                    Abrir na Sólides
+                    Abrir na {NOME_FONTE[v.fonte]}
                   </a>
                 )}
               </div>
