@@ -4,7 +4,8 @@
  */
 import type { Sugestao } from './adaptar'
 import { textoDoCv } from './nota-regras'
-import { checarSugestao } from './nunca-inventar'
+import { checarSugestao, ehPalavraDeNivel } from './nunca-inventar'
+import { textoFinal } from './adaptar'
 import { contemTermo } from './texto'
 import type { Cv } from './tipos'
 
@@ -20,8 +21,12 @@ const linhas = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
 
 const fatosDe = (s: Sugestao, r: Respostas) => s.faltando.filter((t) => r[t] && r[t].nivel !== 'nao')
 
+/** O que pode entrar no texto: palavra de nível só com "É verdade"; o resto com "É verdade" ou "Sei um pouco". */
+const liberadosDe = (s: Sugestao, r: Respostas) =>
+  fatosDe(s, r).filter((t) => !ehPalavraDeNivel(t) || r[t].nivel === 'sim')
+
 /** Entrada da ação `reescrever-com-resposta`. */
-export function pedidoDeReescrita(cv: Cv, s: Sugestao, r: Respostas) {
+export function pedidoDeReescrita(cv: Cv, s: Sugestao, r: Respostas, comentario = '') {
   const negados = s.faltando.filter((t) => r[t]?.nivel === 'nao')
   const fatos = fatosDe(s, r).map((t) => {
     const detalhe = r[t].detalhe.trim()
@@ -35,8 +40,31 @@ export function pedidoDeReescrita(cv: Cv, s: Sugestao, r: Respostas) {
       ...(negados.length ? [`Tire totalmente do texto, porque a pessoa não tem: ${negados.join(', ')}.`] : []),
     ].join(' '),
     pergunta: `Isto é verdade? ${s.faltando.join(', ')}`,
-    resposta: fatos.length ? fatos.join('; ') : 'Não tenho nenhum desses itens.',
+    resposta: [fatos.length ? fatos.join('; ') : 'Não tenho nenhum desses itens.', comentario.trim()]
+      .filter(Boolean)
+      .join('. Comentário: '),
   }
+}
+
+/** Limite do pedido de ajuste (cabe na resposta da ação `reescrever-com-resposta`). */
+export const MAXIMO_AJUSTE = 300
+
+/** Entrada da ação `reescrever-com-resposta` para "Pedir ajuste" (spec 0012). */
+export function pedidoDeAjuste(cv: Cv, s: Sugestao, pedido: string) {
+  return {
+    cv,
+    antes: textoFinal(s),
+    problema:
+      'A pessoa pediu um ajuste neste texto. Siga o pedido, sem inventar fatos e sem palavras de nível ' +
+      '(especialista, avançado, sólida experiência…) que o CV não use.',
+    pergunta: 'O que ajustar neste texto?',
+    resposta: pedido.trim().slice(0, MAXIMO_AJUSTE),
+  }
+}
+
+/** Sugestão com o texto refeito pelo ajuste; fatos já confirmados antes continuam valendo. */
+export function aplicarAjuste(cv: Cv, textoOriginal: string, s: Sugestao, confirmados: Respostas, novo: string): Sugestao {
+  return aplicarRespostas(cv, textoOriginal, { ...s, faltando: Object.keys(confirmados) }, confirmados, novo)
 }
 
 /** Habilidades são uma lista: dá para resolver sem IA. */
@@ -54,7 +82,7 @@ export function reescreverHabilidades(s: Sugestao, r: Respostas): string {
 export function aplicarRespostas(cv: Cv, textoOriginal: string, s: Sugestao, r: Respostas, novo: string): Sugestao {
   const depois = novo.trim()
   if (!depois) throw new Error('Texto vazio')
-  const fatos = fatosDe(s, r).flatMap((t) => [t, `${t} (básico)`, r[t].detalhe])
+  const fatos = liberadosDe(s, r).flatMap((t) => [t, `${t} (básico)`, r[t].detalhe])
   const fonte = [textoDoCv(cv), textoOriginal, ...fatos].join('\n')
   const faltando =
     s.alvo.tipo === 'habilidades'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Sugestao } from './adaptar'
-import { aplicarRespostas, pedidoDeReescrita, reescreverHabilidades, type Respostas } from './confirmar'
+import { aplicarAjuste, aplicarRespostas, pedidoDeAjuste, pedidoDeReescrita, reescreverHabilidades, type Respostas } from './confirmar'
 import type { Cv } from './tipos'
 
 const cv: Cv = {
@@ -66,5 +66,38 @@ describe('confirmar fatos', () => {
     const texto = reescreverHabilidades(h, respostas)
     expect(texto).toBe('SQL\nGitHub\nDataViz (básico)')
     expect(aplicarRespostas(cv, '', h, respostas, texto)).toMatchObject({ estado: 'pendente', faltando: [] })
+  })
+
+  it('o comentário geral vai junto na resposta para a IA', () => {
+    const p = pedidoDeReescrita(cv, s, respostas, 'Uso GitHub só em projetos pessoais.')
+    expect(p.resposta).toContain('Uso GitHub só em projetos pessoais.')
+  })
+
+  it('palavra de nível: só "É verdade" libera; "Sei um pouco" não', () => {
+    const nivel: Sugestao = { ...s, depois: 'Especialista em Python.', faltando: ['especialista'] }
+    const pouco = aplicarRespostas(cv, '', nivel, { especialista: { nivel: 'pouco', detalhe: '' } }, 'Especialista em Python.')
+    expect(pouco).toMatchObject({ estado: 'bloqueada', faltando: ['Especialista'] })
+    const sim = aplicarRespostas(cv, '', nivel, { especialista: { nivel: 'sim', detalhe: '' } }, 'Especialista em Python.')
+    expect(sim.estado).toBe('pendente')
+  })
+})
+
+describe('pedir ajuste', () => {
+  const pendente: Sugestao = { ...s, depois: 'Especialista em Python.', estado: 'aceita', faltando: [] }
+
+  it('o pedido vai para a IA com o texto atual e a regra de não inventar', () => {
+    const p = pedidoDeAjuste(cv, pendente, 'não sou especialista, só tenho conhecimentos')
+    expect(p).toMatchObject({ cv, antes: 'Especialista em Python.', resposta: 'não sou especialista, só tenho conhecimentos' })
+    expect(p.problema).toMatch(/ajuste/i)
+  })
+
+  it('texto novo sem fato novo volta para pendente', () => {
+    const nova = aplicarAjuste(cv, '', pendente, {}, 'Analista de dados com conhecimentos em Python.')
+    expect(nova).toMatchObject({ estado: 'pendente', faltando: [], depois: 'Analista de dados com conhecimentos em Python.' })
+  })
+
+  it('texto novo com fato novo fica bloqueado; fato já confirmado antes não bloqueia de novo', () => {
+    expect(aplicarAjuste(cv, '', pendente, {}, 'Python e Kafka.')).toMatchObject({ estado: 'bloqueada', faltando: ['Kafka'] })
+    expect(aplicarAjuste(cv, '', pendente, respostas, 'Python e GitHub.')).toMatchObject({ estado: 'pendente' })
   })
 })

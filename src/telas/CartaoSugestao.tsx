@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { NOME_SECAO, textoFinal, type Sugestao } from '../dominio/adaptar'
 import type { Cv } from '../dominio/tipos'
+import { MAXIMO_AJUSTE } from '../dominio/confirmar'
 
 function onde(cv: Cv, s: Sugestao): string {
   if (s.alvo.tipo === 'bullet') {
@@ -19,11 +20,31 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
   extra?: ReactNode
   /** Abre as perguntas sobre o que não está no CV base (só quando bloqueada). */
   aoResponder?: () => void
+  /** "Pedir ajuste" (spec 0012): refaz o texto seguindo o pedido; devolve o erro, ou null se deu certo. */
+  aoAjustar?: (pedido: string) => Promise<string | null>
 }) {
   const { cv, s, aoMudar, extra, aoResponder } = props
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(textoFinal(s))
   const idTexto = useId()
+  const idPedido = useId()
+  const [ajustando, setAjustando] = useState(false)
+  const [pedido, setPedido] = useState('')
+  const [refazendo, setRefazendo] = useState(false)
+  const [erroAjuste, setErroAjuste] = useState<string | null>(null)
+
+  async function refazer() {
+    if (!props.aoAjustar) return
+    setErroAjuste(null)
+    setRefazendo(true)
+    const falha = await props.aoAjustar(pedido)
+    setRefazendo(false)
+    if (falha) setErroAjuste(falha)
+    else {
+      setAjustando(false)
+      setPedido('')
+    }
+  }
   const resolvida = s.estado === 'aceita' || s.estado === 'editada' || s.estado === 'recusada'
   /** Só pergunta, ainda sem texto novo: não há o que aceitar. */
   const semMudanca = textoFinal(s).trim() === s.antes.trim()
@@ -48,7 +69,32 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
 
       {extra}
 
-      {editando ? (
+      {ajustando ? (
+        <div className="campo">
+          <label htmlFor={idPedido}>O que ajustar?</label>
+          <textarea
+            id={idPedido}
+            rows={3}
+            maxLength={MAXIMO_AJUSTE}
+            value={pedido}
+            placeholder="Ex.: não sou especialista, só tenho conhecimentos"
+            onChange={(e) => setPedido(e.target.value)}
+          />
+          {erroAjuste && (
+            <p role="alert" className="erro">
+              {erroAjuste}
+            </p>
+          )}
+          <div className="acoes-sugestao">
+            <button type="button" className="botao-principal" disabled={refazendo || !pedido.trim()} onClick={refazer}>
+              {refazendo ? 'Refazendo…' : 'Refazer'}
+            </button>
+            <button type="button" className="botao-secundario" disabled={refazendo} onClick={() => setAjustando(false)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : editando ? (
         <div className="campo">
           <label htmlFor={idTexto}>Seu texto</label>
           <textarea id={idTexto} rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} />
@@ -99,6 +145,11 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
           >
             Editar
           </button>
+          {props.aoAjustar && (
+            <button type="button" className="botao-secundario" onClick={() => setAjustando(true)}>
+              Pedir ajuste
+            </button>
+          )}
           {s.estado !== 'recusada' && (
             <button type="button" className="botao-secundario" onClick={() => aoMudar({ ...s, estado: 'recusada' })}>
               Recusar

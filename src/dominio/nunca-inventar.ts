@@ -6,9 +6,25 @@ import { normalizar, PALAVRA, semPontuacaoFinal } from './texto'
  * - números (quantidades, porcentagens, anos), ignorando separador de milhar;
  * - termos próprios (ferramentas, empresas, cargos): palavras com maiúscula no meio da frase, ou com
  *   cara técnica em qualquer posição (ponto, número, #, +, maiúscula interna).
+ * - palavras de nível ("especialista", "avançado", "sólida experiência", spec 0012): o exagero mais
+ *   comum; só valem se o CV base usar a mesma palavra.
  * Comparação ignora maiúsculas, acentos e plural simples ("KPIs" = "KPI").
  */
-export type FatoFaltando = { tipo: 'numero' | 'termo'; valor: string }
+export type FatoFaltando = { tipo: 'numero' | 'termo' | 'nivel'; valor: string }
+
+const NIVEL_EXATO = new Set(['especialista', 'expert', 'senior', 'dominio', 'referencia', 'autoridade', 'master'])
+const NIVEL_ADJETIVO = /^(avancad|profund|solid|vast)(o|a|os|as)$/
+
+/** Raiz da palavra de nível ("avançadas" → "avancad"), ou null se não for palavra de nível. */
+function raizDeNivel(palavra: string): string | null {
+  const p = normalizar(semPontuacaoFinal(palavra))
+  const singular = p.endsWith('s') && NIVEL_EXATO.has(p.slice(0, -1)) ? p.slice(0, -1) : p
+  if (NIVEL_EXATO.has(singular)) return singular
+  return p.match(NIVEL_ADJETIVO)?.[1] ?? null
+}
+
+/** É uma palavra de nível (para tratar a confirmação dela com mais rigor)? */
+export const ehPalavraDeNivel = (palavra: string) => raizDeNivel(palavra) !== null
 export type ResultadoChecagem = { aprovada: boolean; faltando: FatoFaltando[] }
 
 const NUMERO = /\d+(?:[.,]\d+)*/g
@@ -83,6 +99,13 @@ export function checarSugestao(cvBase: string, textoNovo: string): ResultadoChec
     if (!termoExiste(termo, palavrasCv)) {
       fatos.push({ pos, fato: () => registrar({ tipo: 'termo', valor: termo }, `t:${normalizar(termo)}`) })
     }
+  }
+  const niveisCv = new Set([...cvBase.matchAll(PALAVRA)].map((m) => raizDeNivel(m[0])).filter((r) => r !== null))
+  for (const m of textoNovo.matchAll(PALAVRA)) {
+    const raiz = raizDeNivel(m[0])
+    const valor = semPontuacaoFinal(m[0])
+    if (raiz && !niveisCv.has(raiz))
+      fatos.push({ pos: m.index ?? 0, fato: () => registrar({ tipo: 'nivel', valor }, `t:${normalizar(valor)}`) })
   }
   fatos.sort((a, b) => a.pos - b.pos).forEach((f) => f.fato())
 

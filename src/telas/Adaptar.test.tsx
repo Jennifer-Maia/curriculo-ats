@@ -145,6 +145,51 @@ describe('Tela Adaptar', () => {
     )
   })
 
+  it('a caixa "O que é verdade?" tem espaço para contar mais, e isso vai para a IA', async () => {
+    const s = servicos()
+    const [, segunda] = await gerar(s)
+    vi.mocked(s.ia.chamar).mockResolvedValue({ depois: 'Painéis para 3 áreas, com noções de Tableau' })
+    await userEvent.click(within(segunda).getByRole('button', { name: 'Responder e reescrever' }))
+    const caixa = screen.getByRole('dialog', { name: 'O que é verdade?' })
+    await userEvent.click(within(caixa).getByRole('radio', { name: 'Sei um pouco' }))
+    await userEvent.type(within(caixa).getByLabelText('Quer contar mais alguma coisa? (opcional)'), 'Fiz um curso de Tableau')
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Reescrever' }))
+    expect(s.ia.chamar).toHaveBeenLastCalledWith(
+      'reescrever-com-resposta',
+      expect.objectContaining({ resposta: expect.stringContaining('Fiz um curso de Tableau') }),
+    )
+  })
+
+  it('"Pedir ajuste": manda o pedido para a IA e troca o texto da sugestão', async () => {
+    const s = servicos()
+    const [primeira] = await gerar(s)
+    vi.mocked(s.ia.chamar).mockResolvedValue({ depois: 'Cargas de dados com Python' })
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Pedir ajuste' }))
+    await userEvent.type(within(primeira).getByLabelText('O que ajustar?'), 'menos formal')
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Refazer' }))
+    expect(s.ia.chamar).toHaveBeenLastCalledWith(
+      'reescrever-com-resposta',
+      expect.objectContaining({ antes: 'Pipelines de carga com Python', resposta: 'menos formal' }),
+    )
+    expect(await within(primeira).findByText('Cargas de dados com Python')).toBeInTheDocument()
+    expect(s.repoAdaptacoes.atualizar).toHaveBeenLastCalledWith(
+      'ver1',
+      expect.objectContaining({ id: 's0', estado: 'pendente', depois: 'Cargas de dados com Python' }),
+      expect.anything(),
+      expect.any(Number),
+    )
+  })
+
+  it('"Pedir ajuste" que traz fato ou nível novo deixa a sugestão bloqueada', async () => {
+    const s = servicos()
+    const [primeira] = await gerar(s)
+    vi.mocked(s.ia.chamar).mockResolvedValue({ depois: 'Especialista em cargas com Python' })
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Pedir ajuste' }))
+    await userEvent.type(within(primeira).getByLabelText('O que ajustar?'), 'mais forte')
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Refazer' }))
+    expect(await within(primeira).findByText(/não achei no seu CV base — Especialista/)).toBeInTheDocument()
+  })
+
   it('se a IA falhar ao reescrever, a caixa fica aberta com o erro', async () => {
     const s = servicos()
     const [, segunda] = await gerar(s)

@@ -17,7 +17,14 @@ import {
 import { foiEnviada } from '../dominio/organizar'
 import CartaoSugestao from './CartaoSugestao'
 import DialogoConfirmar from './DialogoConfirmar'
-import { aplicarRespostas, pedidoDeReescrita, reescreverHabilidades, type Respostas } from '../dominio/confirmar'
+import {
+  aplicarAjuste,
+  aplicarRespostas,
+  pedidoDeAjuste,
+  pedidoDeReescrita,
+  reescreverHabilidades,
+  type Respostas,
+} from '../dominio/confirmar'
 import { montarAnalise } from '../dominio/analise'
 import { nomeArquivoPdf } from '../dominio/cv-classico'
 import { baixarPdfCv } from '../pdf/baixar'
@@ -152,13 +159,26 @@ export default function Adaptar(props: Props) {
   }
 
   /** Reescreve com as respostas; devolve a mensagem de erro, ou null se deu certo. */
-  async function responder(s: Sugestao, r: Respostas): Promise<string | null> {
+  /** "Pedir ajuste" (spec 0012); devolve a mensagem de erro, ou null se deu certo. */
+  async function ajustar(s: Sugestao, pedido: string): Promise<string | null> {
+    if (!dados?.cv) return 'Não deu para refazer agora. Tente de novo.'
+    try {
+      const { depois } = await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeAjuste(dados.cv, s, pedido))
+      await mudar(aplicarAjuste(dados.cv, dados.textoOriginal, s, respostas, depois))
+      return null
+    } catch (e) {
+      return e instanceof ErroIA ? e.message : 'Não deu para refazer agora. Tente de novo.'
+    }
+  }
+
+  async function responder(s: Sugestao, r: Respostas, comentario = ''): Promise<string | null> {
     if (!dados?.cv) return 'Não deu para reescrever agora. Tente de novo.'
     try {
       const novo =
         s.alvo.tipo === 'habilidades'
           ? reescreverHabilidades(s, r)
-          : (await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeReescrita(dados.cv, s, r))).depois
+          : (await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeReescrita(dados.cv, s, r, comentario)))
+              .depois
       const nova = aplicarRespostas(dados.cv, dados.textoOriginal, s, r, novo)
       setRespostas((antes) => ({ ...antes, ...r }))
       await mudar(nova)
@@ -262,7 +282,14 @@ export default function Adaptar(props: Props) {
           {adaptacao && (
             <section aria-label="Sugestões">
               {adaptacao.sugestoes.map((s) => (
-                <CartaoSugestao key={s.id} cv={cv} s={s} aoMudar={mudar} aoResponder={() => setPerguntando(s)} />
+                <CartaoSugestao
+                  key={s.id}
+                  cv={cv}
+                  s={s}
+                  aoMudar={mudar}
+                  aoResponder={() => setPerguntando(s)}
+                  aoAjustar={(pedido) => ajustar(s, pedido)}
+                />
               ))}
             </section>
           )}
@@ -273,7 +300,7 @@ export default function Adaptar(props: Props) {
               cv={cv}
               s={perguntando}
               iniciais={Object.fromEntries(perguntando.faltando.filter((t) => respostas[t]).map((t) => [t, respostas[t]]))}
-              aoEnviar={(r) => responder(perguntando, r)}
+              aoEnviar={(r, comentario) => responder(perguntando, r, comentario)}
               aoFechar={() => setPerguntando(null)}
             />
           )}
