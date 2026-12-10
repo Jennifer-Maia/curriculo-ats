@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -116,6 +116,19 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Meu CV base' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
+  })
+
+  it('o gesto de voltar do celular volta para a tela anterior em vez de fechar o app', async () => {
+    const pushState = vi.spyOn(window.history, 'pushState')
+    montar(usuaria)
+    await userEvent.click(await screen.findByRole('button', { name: 'Preferências' }))
+    expect(await screen.findByRole('heading', { name: 'Preferências' })).toBeInTheDocument()
+    expect(pushState).toHaveBeenCalled()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    })
+    expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
+    pushState.mockRestore()
   })
 
   it('do Início, abre Nova vaga e volta', async () => {
