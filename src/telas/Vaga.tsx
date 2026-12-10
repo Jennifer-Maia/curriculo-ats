@@ -10,9 +10,10 @@ import type { RepositorioEvidencias } from '../dados/evidencias'
 import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
 import { montarAnalise } from '../dominio/analise'
 import { PESO_REGRAS_NA_FINAL } from '../dominio/nota-regras'
-import { conferirLigacoes, requisitosDaVaga, type RequisitoConferido } from '../dominio/requisitos'
-import type { AvaliacaoIA, Cv, LigacaoIA, SecaoCv, StatusRequisito } from '../dominio/tipos'
+import type { RequisitoConferido } from '../dominio/requisitos'
+import type { AvaliacaoIA, Cv, SecaoCv, StatusRequisito } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
+import { analisarCvParaVaga } from '../ia/analisar'
 
 type Props = {
   idVaga: string
@@ -96,22 +97,7 @@ export default function Vaga(props: Props) {
     setErro(null)
     setAnalisando(true)
     try {
-      const requisitos = requisitosDaVaga(vaga)
-      const [ligacao, avaliacao] = await Promise.all([
-        requisitos.length > 0
-          ? ia.chamar<{ ligacoes: LigacaoIA[] }>('ligar-requisitos', { cv, requisitos })
-          : Promise.resolve({ ligacoes: [] }),
-        ia.chamar<AvaliacaoIA>('avaliar', {
-          cv,
-          vaga: {
-            cargo: vaga.cargo,
-            obrigatorios: vaga.obrigatorios,
-            desejaveis: vaga.desejaveis,
-            palavrasChave: vaga.palavrasChave,
-          },
-        }),
-      ])
-      const evidencias = conferirLigacoes(requisitos, ligacao.ligacoes, cv)
+      const { evidencias, avaliacao } = await analisarCvParaVaga(ia, vaga, cv)
       setDados((d) => d && { ...d, evidencias, avaliacao })
       await Promise.all([repoEvidencias.salvar(idVaga, evidencias), repoAvaliacoes.salvar(idVaga, avaliacao)]).catch(() => {
         setErro('A análise foi feita, mas não deu para salvar. Ela some se você sair da tela.')

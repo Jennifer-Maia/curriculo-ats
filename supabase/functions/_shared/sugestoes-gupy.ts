@@ -3,6 +3,7 @@
  * pessoal: para a Gupy vão só os termos de busca e os filtros. As vagas entram no mesmo catálogo da
  * Sólides (vagas_solides), com fonte 'gupy' e chave "gupy:<id>".
  */
+import { limparLink, tituloServe } from './filtros-vagas.ts'
 import { CONFIG_BUSCA, type DependenciasBusca, type LinhaVagaSolides } from './sugestoes-solides.ts'
 
 export const URL_MCP_GUPY = 'https://candidates.mcp.api.gupy.io/mcp'
@@ -41,31 +42,13 @@ const CONTRATOS: Record<string, string> = {
   vacancy_type_intermittent: 'Intermitente',
 }
 
-const sem = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-
-const NIVEL_QUERO = /\b(junior|jr|pleno|pl)\b/
-const NIVEL_FORA =
-  /\b(senior|sr|especialista|lead|lider|principal|staff|coordenador|coordenadora|gerente|estagio|estagiario|estagiaria)\b/
-
 /** Remota, recente, não é banco de talentos/estágio e o título não indica só um nível acima. */
 export function serveParaMimGupy(v: VagaGupyApi, hoje: Date = new Date()): boolean {
   if (v.workplaceType !== 'remote') return false
   if (TIPOS_FORA.has(v.type ?? '')) return false
   const publicada = Date.parse(v.publishedDate ?? '')
   if (Number.isNaN(publicada) || hoje.getTime() - publicada > DIAS_MAXIMO * 86_400_000) return false
-  const titulo = sem(v.name ?? '')
-  if (titulo.includes('banco de talentos')) return false
-  return NIVEL_QUERO.test(titulo) || !NIVEL_FORA.test(titulo)
-}
-
-/** Link limpo, sem a marca de origem. */
-function limparLink(link: string): string {
-  try {
-    const u = new URL(link)
-    return `${u.origin}${u.pathname}`
-  } catch {
-    return link
-  }
+  return tituloServe(v.name ?? '')
 }
 
 export function paraLinhaGupy(v: VagaGupyApi): LinhaVagaSolides {

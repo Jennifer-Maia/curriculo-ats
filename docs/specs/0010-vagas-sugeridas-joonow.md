@@ -1,6 +1,6 @@
 # Spec 0010 — Vagas sugeridas da Joonow
 
-Status: proposta · Data: 2026-12-09 · Base: specs [0008](0008-vagas-sugeridas-solides.md) (Sólides) e
+Status: feita · Data: 2026-12-09 · Base: specs [0008](0008-vagas-sugeridas-solides.md) (Sólides) e
 [0009](0009-vagas-sugeridas-gupy.md) (Gupy)
 
 ## Problema
@@ -36,7 +36,7 @@ Sólides e Gupy (`buscarEmTodas`). As vagas aparecem na mesma tela, com o selo *
 | Descrição | **não vem na busca** | `get_job` para cada vaga nova, como no `detalhar_vaga` da Sólides (no máximo 30 por execução) |
 | Senioridade | o campo existe, mas quase sempre vem `Unknown` | **não usar o filtro da Joonow**: aplicar o mesmo filtro pelo título da Gupy |
 | Contrato | `FullTime`, `Contractor` etc., muitas vezes `Unknown` | mostrar só quando conhecido (`Contractor` → PJ; `FullTime` → Tempo integral) |
-| Termos amplos | "databricks" traz cientista de dados, DBA e arquiteto | aceitável: a nota rápida ordena, e existe o "Não dá match" |
+| Termos amplos | em inglês, a busca traz até "Director of Operations" e "Security Engineer" | só entra **título de dados** (dados, data, analytics, BI, ETL, Databricks, Spark…) e sem cargo de gestão (manager, head, diretor; senioridade `Management`/`Executive`) |
 | Repetidas | **muitas vagas são as mesmas da Gupy** (Mycon, BIP, Spread, Hitss…) | regra de repetidas, abaixo |
 | Link | `url` (página da vaga na Joonow) e `applyUrl` (`/go/<id>`, redireciona para o site original) | guardar a `url` da Joonow como link |
 | Atribuição | a ferramenta pede para mostrar o link da vaga e o crédito "Vagas via Joonow" | selo Joonow + botão "Abrir na Joonow" (link da própria vaga na Joonow) |
@@ -68,12 +68,10 @@ Se a dúvida ficar, a vaga entra. Melhor uma repetida que uma vaga perdida.
 - No app: `Fonte` ganha `'joonow'`, e `NOME_FONTE` ganha "Joonow".
 - Nenhum dado pessoal sai do app: para a Joonow vão só os termos e os filtros.
 
-## Pergunta em aberto (resolver antes de implementar)
+## Termos de uso
 
-- **Termos de uso da Joonow:** a página de desenvolvedores (`joonow.com/pt-br/desenvolvedores`) e os
-  termos recusam leitura automática (403). Antes de codar, **abrir no navegador** e conferir: se o uso
-  pessoal com uma busca por dia é permitido, se há limite de chamadas e se a atribuição pedida é só o
-  crédito com link.
+- Conferidos pela dona do app no navegador em 2026-12-10 (a página recusa leitura automática): uso
+  pessoal com uma busca por dia está ok.
 
 ## Fora desta spec
 

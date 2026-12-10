@@ -215,6 +215,49 @@ describe('Tela Adaptar', () => {
     )
   })
 
+  it('o ganho de cada sugestão é o que ela muda de verdade na nota (não o palpite da IA)', async () => {
+    const [primeira, segunda] = await gerar(servicos())
+    // A 1ª põe a palavra-chave "pipelines": a nota sobe de fato. A 2ª não muda nada medível.
+    const ganho = within(primeira).getByText(/\+\d+ pts/).textContent ?? ''
+    expect(ganho).not.toMatch(/\+4 pts/)
+    expect(Number(ganho.match(/\+(\d+)/)?.[1])).toBeGreaterThan(0)
+    expect(within(segunda).queryByText(/pts/)).not.toBeInTheDocument()
+  })
+
+  it('a nota com as mudanças sobe exatamente o ganho das sugestões aceitas', async () => {
+    const [primeira] = await gerar(servicos())
+    const nota = () => screen.getByLabelText('Nota da versão adaptada').querySelector('.nota-grande')?.textContent ?? ''
+    const [antes, agora] = nota().match(/\d+/g)!.map(Number)
+    expect(agora).toBe(antes)
+    expect(screen.getByText(/Aceite sugestões para ver a nota subir/)).toBeInTheDocument()
+    const ganho = Number(within(primeira).getByText(/\+\d+ pts/).textContent?.match(/\+(\d+)/)?.[1])
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
+    expect(nota().match(/\d+/g)!.map(Number).slice(0, 2)).toEqual([antes, antes + ganho])
+  })
+
+  it('reanalisar o CV adaptado: chama a IA com o CV adaptado e mostra a nota completa', async () => {
+    const s = servicos()
+    const [primeira] = await gerar(s)
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
+    vi.mocked(s.ia.chamar).mockImplementation(async (f: string) =>
+      f === 'avaliar'
+        ? { nota: 90, resumo: '', achados: [] }
+        : { ligacoes: [{ requisito: 'Python', status: 'comprovado', trechos: [] }] },
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Reanalisar o CV adaptado' }))
+    expect(s.ia.chamar).toHaveBeenCalledWith(
+      'avaliar',
+      expect.objectContaining({
+        cv: expect.objectContaining({
+          experiencias: [expect.objectContaining({ bullets: ['Pipelines de carga com Python', 'Painéis para 3 áreas'] })],
+        }),
+      }),
+    )
+    expect(await screen.findByText(/Nota completa do CV adaptado: \d+\/100/)).toBeInTheDocument()
+    // A análise do CV base continua a mesma (não é sobrescrita).
+    expect(s.repoAvaliacoes.salvar).not.toHaveBeenCalled()
+  })
+
   it('editar grava o texto da pessoa', async () => {
     const s = servicos()
     const [primeira] = await gerar(s)

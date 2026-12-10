@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { useSessao } from './auth/useSessao'
 import { pegarCompartilhamentoPendente, type Compartilhamento } from './compartilhar'
@@ -43,6 +43,50 @@ export default function App({ servicos }: { servicos: Servicos }) {
     setCompartilhado(null)
   }
 
+  /** Tela anterior de cada tela: o mesmo para o botão Voltar e para o gesto de voltar do celular. */
+  const voltar = () => {
+    switch (tela.nome) {
+      case 'melhorar':
+        return setTela({ nome: 'cv-base' })
+      case 'adaptar':
+        return setTela({ nome: 'vaga', id: tela.id })
+      case 'nova-vaga':
+        esquecerCompartilhado()
+        if (sugestao) {
+          setSugestao(null)
+          return setTela({ nome: 'sugeridas' })
+        }
+        return inicio()
+      default:
+        return inicio()
+    }
+  }
+
+  // Gesto/botão de voltar do celular: fora do Início, mantém uma entrada a mais no histórico do
+  // navegador; o "voltar" do sistema a consome e o app volta uma tela, em vez de fechar.
+  const voltarAtual = useRef(voltar)
+  const ignorarProximoVoltar = useRef(false)
+  useEffect(() => {
+    voltarAtual.current = voltar
+  })
+  useEffect(() => {
+    const dentro = tela.nome !== 'inicio'
+    const marcado = (window.history.state as { curriculoAts?: boolean } | null)?.curriculoAts === true
+    if (dentro && !marcado) window.history.pushState({ curriculoAts: true }, '')
+    else if (!dentro && marcado) {
+      ignorarProximoVoltar.current = true
+      window.history.back()
+    }
+  }, [tela])
+  useEffect(() => {
+    const aoVoltarDoSistema = () => {
+      if (ignorarProximoVoltar.current) ignorarProximoVoltar.current = false
+      else voltarAtual.current()
+    }
+    window.addEventListener('popstate', aoVoltarDoSistema)
+    return () => window.removeEventListener('popstate', aoVoltarDoSistema)
+  }, [])
+
   if (sessao.tipo === 'carregando') {
     return <main className="pagina" aria-busy="true" />
   }
@@ -52,10 +96,10 @@ export default function App({ servicos }: { servicos: Servicos }) {
 
   switch (tela.nome) {
     case 'cv-base':
-      return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={inicio} aoMelhorar={() => setTela({ nome: 'melhorar' })} />
+      return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={voltar} aoMelhorar={() => setTela({ nome: 'melhorar' })} />
     case 'melhorar':
       return (
-        <MelhorarCv ia={ia} repoCv={cvBase} repoMelhorias={melhorias} aoVoltar={() => setTela({ nome: 'cv-base' })} />
+        <MelhorarCv ia={ia} repoCv={cvBase} repoMelhorias={melhorias} aoVoltar={voltar} />
       )
     case 'nova-vaga':
       return (
@@ -65,13 +109,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           buscador={servicos.buscarVaga}
           textoInicial={sugestao ? textoDaSugestao(sugestao) : compartilhado?.texto}
           linkInicial={sugestao ? sugestao.link : compartilhado?.link}
-          aoVoltar={() => {
-            esquecerCompartilhado()
-            if (sugestao) {
-              setSugestao(null)
-              setTela({ nome: 'sugeridas' })
-            } else inicio()
-          }}
+          aoVoltar={voltar}
           aoSalvar={(id) => {
             esquecerCompartilhado()
             if (sugestao) void sugestoes.decidir(sugestao.id, 'trazida').catch(() => {})
@@ -91,7 +129,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoAvaliacoes={avaliacoes}
           repoPreferencias={preferencias}
           repoCandidaturas={candidaturas}
-          aoVoltar={inicio}
+          aoVoltar={voltar}
           aoAdaptar={() => setTela({ nome: 'adaptar', id: tela.id })}
         />
       )
@@ -106,7 +144,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoAvaliacoes={avaliacoes}
           repoAdaptacoes={adaptacoes}
           repoCandidaturas={candidaturas}
-          aoVoltar={() => setTela({ nome: 'vaga', id: tela.id })}
+          aoVoltar={voltar}
         />
       )
     case 'sugeridas':
@@ -114,7 +152,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
         <VagasSugeridas
           repo={sugestoes}
           repoCv={cvBase}
-          aoVoltar={inicio}
+          aoVoltar={voltar}
           aoTrazer={(v) => {
             setSugestao(v)
             setTela({ nome: 'nova-vaga' })
@@ -122,9 +160,9 @@ export default function App({ servicos }: { servicos: Servicos }) {
         />
       )
     case 'preferencias':
-      return <Preferencias repo={preferencias} aoVoltar={inicio} />
+      return <Preferencias repo={preferencias} aoVoltar={voltar} />
     case 'candidaturas':
-      return <Candidaturas repo={candidaturas} aoVoltar={inicio} aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })} />
+      return <Candidaturas repo={candidaturas} aoVoltar={voltar} aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })} />
     default:
       return (
         <Inicio

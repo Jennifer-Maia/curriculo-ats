@@ -17,21 +17,21 @@ export type VagaSugerida = {
   salario: string
 }
 
-export type Fonte = 'solides' | 'gupy'
+export type Fonte = 'solides' | 'gupy' | 'joonow'
 
-export const NOME_FONTE: Record<Fonte, string> = { solides: 'Sólides', gupy: 'Gupy' }
+export const NOME_FONTE: Record<Fonte, string> = { solides: 'Sólides', gupy: 'Gupy', joonow: 'Joonow' }
 
 /** Resultado do "Buscar agora": vagas novas e as fontes que não responderam. */
 export type ResultadoBusca = { novas: number; falhas: Fonte[] }
 
 export type Decisao = 'trazida' | 'descartada'
 
-/** Vagas sugeridas da Sólides e da Gupy (specs 0008 e 0009). Nos testes, uma versão falsa. */
+/** Vagas sugeridas da Sólides, Gupy e Joonow (specs 0008 a 0010). Nos testes, uma versão falsa. */
 export interface RepositorioSugestoes {
   /** Sugestões dos últimos 60 dias que a pessoa ainda não trouxe nem descartou. */
   listar(): Promise<VagaSugerida[]>
   decidir(id: string, decisao: Decisao): Promise<void>
-  /** Busca agora na Sólides e na Gupy; devolve quantas vagas novas entraram e quais fontes falharam. */
+  /** Busca agora nas fontes; devolve quantas vagas novas entraram e quais fontes falharam. */
   buscarAgora(): Promise<ResultadoBusca>
 }
 
@@ -65,7 +65,7 @@ export function repositorioSugestoesSupabase(supabase: SupabaseClient, funcoes: 
           link: l.link,
           descricao: l.descricao,
           publicadaEm: l.publicada_em,
-          fonte: l.fonte === 'gupy' ? 'gupy' : 'solides',
+          fonte: Object.hasOwn(NOME_FONTE, l.fonte) ? (l.fonte as Fonte) : 'solides',
           salario: l.salario ?? '',
         }))
     },
@@ -79,7 +79,7 @@ export function repositorioSugestoesSupabase(supabase: SupabaseClient, funcoes: 
       const { data, error } = await funcoes.invoke('buscar-sugestoes', { body: {} })
       if (error) throw await lerErro(error)
       const { novas, falhas } = (data as { resultado: { novas: number; falhas?: string[] } }).resultado
-      return { novas, falhas: (falhas ?? []).filter((f): f is Fonte => f === 'solides' || f === 'gupy') }
+      return { novas, falhas: (falhas ?? []).filter((f): f is Fonte => Object.hasOwn(NOME_FONTE, f)) }
     },
   }
 }
