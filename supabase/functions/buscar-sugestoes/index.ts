@@ -1,10 +1,12 @@
 // Função "buscar-sugestoes" (Supabase Edge Function, Deno): busca vagas novas na Sólides (spec 0008)
-// e na Gupy (spec 0009), ao mesmo tempo; uma fonte fora do ar não derruba a outra.
+// e na Gupy (spec 0009), ao mesmo tempo, e depois na Joonow (spec 0010), que tira as vagas repetidas
+// das outras duas. Uma fonte fora do ar não derruba as outras.
 // Chamada pelo agendamento diário (header x-segredo-cron) ou pelo botão "Buscar agora" (pessoa logada).
-// Sem IA. A lógica está em _shared/sugestoes-solides.ts e _shared/sugestoes-gupy.ts.
+// Sem IA. A lógica está em _shared/sugestoes-*.ts.
 import { createClient } from '@supabase/supabase-js'
 import { clienteMcp } from '../_shared/mcp.ts'
 import { buscarNovasGupy, URL_MCP_GUPY } from '../_shared/sugestoes-gupy.ts'
+import { buscarNovasJoonow, URL_MCP_JOONOW } from '../_shared/sugestoes-joonow.ts'
 import {
   buscarEmTodas,
   buscarNovas,
@@ -37,6 +39,19 @@ const catalogo = (urlMcp: string) => ({
   },
 })
 
+/** Cargo e empresa das vagas de Sólides e Gupy dos últimos 60 dias (para a Joonow não repetir). */
+async function vagasDeOutrasFontes() {
+  const desde = new Date(Date.now() - 60 * 86_400_000).toISOString()
+  const { data, error } = await admin
+    .from('vagas_solides')
+    .select('cargo, empresa')
+    .neq('fonte', 'joonow')
+    .gte('encontrada_em', desde)
+    .limit(2000)
+  if (error) throw error
+  return (data ?? []) as { cargo: string; empresa: string }[]
+}
+
 Deno.serve(
   criarHandlerSugestoes({
     async autorizado(req) {
@@ -46,10 +61,19 @@ Deno.serve(
       const { data, error } = await createClient(URL_SUPABASE, CHAVE_PUBLICA, opcoes).auth.getUser(token)
       return !error && !!data.user
     },
-    buscar: () =>
-      buscarEmTodas({
-        solides: () => buscarNovas(catalogo(URL_MCP_SOLIDES)),
-        gupy: () => buscarNovasGupy(catalogo(URL_MCP_GUPY)),
-      }),
+    buscar() {
+      const solides = buscarNovas(catalogo(URL_MCP_SOLIDES))
+      const gupy = buscarNovasGupy(catalogo(URL_MCP_GUPY))
+      // A Joonow espera as outras gravarem, para comparar e não repetir vaga.
+      const outrasTerminaram = Promise.allSettled([solides, gupy])
+      return buscarEmTodas({
+        solides: () => solides,
+        gupy: () => gupy,
+        joonow: async () => {
+          await outrasTerminaram
+          return buscarNovasJoonow({ ...catalogo(URL_MCP_JOONOW), vagasDeOutrasFontes })
+        },
+      })
+    },
   }),
 )

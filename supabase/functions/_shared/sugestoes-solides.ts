@@ -42,8 +42,8 @@ export type LinhaVagaSolides = {
   link: string
   descricao: string
   publicada_em: string | null
-  /** 'solides' (padrão no banco) ou 'gupy' (spec 0009). */
-  fonte?: 'solides' | 'gupy'
+  /** 'solides' (padrão no banco), 'gupy' (spec 0009) ou 'joonow' (spec 0010). */
+  fonte?: 'solides' | 'gupy' | 'joonow'
   /** Faixa salarial, quando a vaga informa (só a Gupy traz). */
   salario?: string
 }
