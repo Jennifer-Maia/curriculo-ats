@@ -40,6 +40,22 @@ async function colarESeparar() {
 }
 
 describe('Meu CV base', () => {
+  it('baixa o CV base em PDF, com o que está na tela', async () => {
+    const { ia, repo } = servicos({ cv: extraido, textoOriginal: textoColado, atualizadoEm: '' })
+    const exportarPdf = vi.fn().mockResolvedValue(undefined)
+    render(<MeuCvBase ia={ia} repo={repo} exportarPdf={exportarPdf} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Baixar PDF' }))
+    expect(exportarPdf).toHaveBeenCalledWith(extraido, 'CV - Ana Lima.pdf')
+  })
+
+  it('se o PDF falhar, avisa', async () => {
+    const { ia, repo } = servicos({ cv: extraido, textoOriginal: textoColado, atualizadoEm: '' })
+    const exportarPdf = vi.fn().mockRejectedValue(new Error('x'))
+    render(<MeuCvBase ia={ia} repo={repo} exportarPdf={exportarPdf} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Baixar PDF' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para gerar o PDF')
+  })
+
   it('sem CV salvo, pede para colar o texto', async () => {
     const { ia, repo } = servicos()
     render(<MeuCvBase ia={ia} repo={repo} />)

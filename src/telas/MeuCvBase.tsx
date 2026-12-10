@@ -5,6 +5,8 @@ import type { Cv } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
 import { limparCv } from '../dominio/limpar-cv'
 import EditorCv from './EditorCv'
+import { nomeArquivoPdf } from '../dominio/cv-classico'
+import { baixarPdfCv } from '../pdf/baixar'
 import { ErroImportar, extrairTexto } from '../importar/extrair-texto'
 
 type Props = {
@@ -15,6 +17,8 @@ type Props = {
   aoMelhorar?: () => void
   /** Lê o texto de um PDF/DOCX (nos testes, uma versão falsa). */
   extrair?: (arquivo: File) => Promise<string>
+  /** Gera e baixa o PDF (nos testes, uma versão falsa). */
+  exportarPdf?: (cv: Cv, nomeArquivo: string) => Promise<void>
 }
 
 type Etapa = 'carregando' | 'colar' | 'separando' | 'editar'
@@ -23,7 +27,8 @@ function mensagemDe(e: unknown, padrao: string) {
   return e instanceof ErroIA ? e.message : padrao
 }
 
-export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = extrairTexto }: Props) {
+export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = extrairTexto, exportarPdf = baixarPdfCv }: Props) {
+  const [exportando, setExportando] = useState(false)
   const [lendo, setLendo] = useState(false)
   const idArquivo = useId()
   const [etapa, setEtapa] = useState<Etapa>('carregando')
@@ -103,6 +108,20 @@ export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = ex
       setErro('Não deu para salvar. Confira sua conexão e tente de novo.')
     } finally {
       setSalvando(false)
+    }
+  }
+
+  /** Baixa o CV base como está na tela (modelo clássico, o mesmo do CV adaptado). */
+  async function baixarPdf() {
+    if (!cv) return
+    setErro(null)
+    setExportando(true)
+    try {
+      await exportarPdf(cv, nomeArquivoPdf(cv.contato.nome, ''))
+    } catch {
+      setErro('Não deu para gerar o PDF. Tente de novo.')
+    } finally {
+      setExportando(false)
     }
   }
 
@@ -193,6 +212,9 @@ export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = ex
           <div className="acoes">
             <button type="button" className="botao-principal" onClick={salvar} disabled={salvando}>
               {salvando ? 'Salvando…' : 'Salvar CV base'}
+            </button>
+            <button type="button" className="botao-secundario" onClick={baixarPdf} disabled={exportando}>
+              {exportando ? 'Gerando PDF…' : 'Baixar PDF'}
             </button>
             <button type="button" className="botao-secundario" onClick={() => setEtapa('colar')}>
               Reimportar
