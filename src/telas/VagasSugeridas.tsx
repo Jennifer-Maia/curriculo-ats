@@ -16,7 +16,7 @@ type Item = VagaSugerida & NotaRapida
 const data = (iso: string | null) =>
   iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : ''
 
-/** Vagas sugeridas da Sólides e da Gupy (specs 0008 e 0009). */
+/** Vagas sugeridas da Sólides, Gupy e Joonow (specs 0008 a 0010). */
 export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Props) {
   const [itens, setItens] = useState<Item[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -84,7 +84,7 @@ export default function VagasSugeridas({ repo, repoCv, aoTrazer, aoVoltar }: Pro
           </button>
         </div>
         <p className="subtitulo">
-          Vagas remotas de dados (júnior e pleno) da Sólides e da Gupy, buscadas todo dia às 8h. A nota rápida só compara as
+          Vagas remotas de dados (júnior e pleno) da Sólides, da Gupy e da Joonow, buscadas todo dia às 8h. A nota rápida só compara as
           tecnologias da vaga com o seu CV; a nota ATS de verdade sai ao analisar.
         </p>
       </header>

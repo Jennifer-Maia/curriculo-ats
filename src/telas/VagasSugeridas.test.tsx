@@ -81,6 +81,13 @@ describe('Vagas sugeridas', () => {
     expect(within(solides).getByRole('link', { name: 'Abrir na Sólides' })).toBeInTheDocument()
   })
 
+  it('vaga da Joonow: selo e "Abrir na Joonow" (crédito à fonte)', async () => {
+    montar([vaga('joonow:a1', 'SQL', { fonte: 'joonow', link: 'https://www.joonow.com/pt-br/vaga/x-a1' })])
+    const item = await screen.findByRole('listitem')
+    expect(item).toHaveTextContent('Joonow')
+    expect(within(item).getByRole('link', { name: 'Abrir na Joonow' })).toHaveAttribute('href', 'https://www.joonow.com/pt-br/vaga/x-a1')
+  })
+
   it('"Buscar agora" avisa quando uma fonte falhou', async () => {
     const { repo } = montar([])
     repo.buscarAgora.mockResolvedValue({ novas: 1, falhas: ['gupy'] })
