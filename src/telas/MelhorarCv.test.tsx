@@ -126,6 +126,28 @@ describe('Tela Melhorar CV base', () => {
     expect(within(bullet).getByRole('button', { name: 'Aceitar' })).toBeInTheDocument()
   })
 
+  it('"Pedir ajuste" refaz o item com o pedido; se já estava aceito, o CV base volta ao texto antigo', async () => {
+    const s = servicos()
+    const [bullet] = await gerar(s)
+    await userEvent.click(within(bullet).getByRole('button', { name: 'Aceitar' }))
+    vi.mocked(s.ia.chamar).mockResolvedValue({ depois: 'Atendi os chamados de suporte da equipe' })
+    await userEvent.click(within(bullet).getByRole('button', { name: 'Pedir ajuste' }))
+    await userEvent.type(within(bullet).getByLabelText('O que ajustar?'), 'mais claro')
+    await userEvent.click(within(bullet).getByRole('button', { name: 'Refazer' }))
+    expect(s.ia.chamar).toHaveBeenLastCalledWith(
+      'reescrever-com-resposta',
+      expect.objectContaining({ antes: 'Atendi chamados de suporte', resposta: 'mais claro' }),
+    )
+    expect(await within(bullet).findByText('Atendi os chamados de suporte da equipe')).toBeInTheDocument()
+    expect(within(bullet).getByRole('button', { name: 'Aceitar' })).toBeInTheDocument()
+    expect(s.repoCv.salvar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        experiencias: [expect.objectContaining({ bullets: ['Responsável por chamados de suporte', 'Criei 3 painéis'] })],
+      }),
+      'texto original',
+    )
+  })
+
   it('rodada salva aparece ao abrir', async () => {
     const salva: RodadaMelhorias = {
       id: 'r1',

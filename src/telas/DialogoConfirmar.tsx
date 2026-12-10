@@ -15,15 +15,17 @@ export default function DialogoConfirmar(props: {
   s: Sugestao
   iniciais: Respostas
   /** Reescreve; devolve a mensagem de erro, ou null se deu certo. */
-  aoEnviar: (r: Respostas) => Promise<string | null>
+  aoEnviar: (r: Respostas, comentario: string) => Promise<string | null>
   aoFechar: () => void
 }) {
   const { cv, s, iniciais, aoEnviar, aoFechar } = props
   const [respostas, setRespostas] = useState<Respostas>(iniciais)
+  const [comentario, setComentario] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const dialogo = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const idComentario = useId()
 
   useEffect(() => {
     // jsdom (testes) não tem showModal.
@@ -34,7 +36,7 @@ export default function DialogoConfirmar(props: {
 
   const completas = s.faltando.every((t) => respostas[t])
   const ehLista = s.alvo.tipo === 'habilidades'
-  const longo = completas && !ehLista && pedidoDeReescrita(cv, s, respostas).resposta.length > MAXIMO_RESPOSTA
+  const longo = completas && !ehLista && pedidoDeReescrita(cv, s, respostas, comentario).resposta.length > MAXIMO_RESPOSTA
 
   return (
     <dialog
@@ -73,6 +75,18 @@ export default function DialogoConfirmar(props: {
           )}
         </fieldset>
       ))}
+      {!ehLista && (
+        <div className="campo">
+          <label htmlFor={idComentario}>Quer contar mais alguma coisa? (opcional)</label>
+          <textarea
+            id={idComentario}
+            rows={3}
+            value={comentario}
+            placeholder="Ex.: usei só em projetos pessoais; foi um curso de 40 h"
+            onChange={(e) => setComentario(e.target.value)}
+          />
+        </div>
+      )}
       {longo && <p className="erro">As explicações ficaram longas demais. Encurte um pouco.</p>}
       {erro && (
         <p role="alert" className="erro">
@@ -87,7 +101,7 @@ export default function DialogoConfirmar(props: {
           onClick={async () => {
             setErro(null)
             setEnviando(true)
-            const falha = await aoEnviar(respostas)
+            const falha = await aoEnviar(respostas, comentario)
             setEnviando(false)
             if (falha) setErro(falha)
             else aoFechar()

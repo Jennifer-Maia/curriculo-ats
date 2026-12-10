@@ -37,5 +37,6 @@ describe('ação sugerir', () => {
     expect(p.mensagem).toContain('[exp 0, bullet 0] Cargas com Python')
     expect(p.mensagem).toContain('dbt')
     expect(p.sistema).toMatch(/nunca/i)
+    expect(p.sistema).toMatch(/especialista/i) // nível honesto (spec 0012)
   })
 })

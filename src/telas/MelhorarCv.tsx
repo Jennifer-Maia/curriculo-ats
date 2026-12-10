@@ -7,6 +7,7 @@ import { comResposta, itensAtuais, prepararMelhorias, type Melhoria } from '../d
 import type { Cv, MelhoriaPlanaIA, SecaoCv } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
 import CartaoSugestao from './CartaoSugestao'
+import { pedidoDeAjuste } from '../dominio/confirmar'
 
 type Props = {
   ia: ClienteIA
@@ -166,6 +167,18 @@ export default function MelhorarCv({ ia, repoCv, repoMelhorias, aoVoltar }: Prop
     }
   }
 
+  /** "Pedir ajuste" (spec 0012): o pedido orienta a IA, mas não vira fato; o texto passa pela checagem de novo. */
+  async function ajustar(m: Melhoria, pedido: string): Promise<string | null> {
+    if (!dados?.cv) return 'Não deu para refazer agora. Tente de novo.'
+    try {
+      const { depois } = await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeAjuste(dados.cv, m, pedido))
+      await decidir(comResposta(dados.cv, dados.textoOriginal, respostas(m.id), m, m.resposta ?? '', depois))
+      return null
+    } catch (e) {
+      return e instanceof ErroIA ? e.message : 'Não deu para refazer agora. Tente de novo.'
+    }
+  }
+
   const voltar = aoVoltar && (
     <button type="button" className="botao-secundario" onClick={aoVoltar}>
       Voltar
@@ -248,6 +261,7 @@ export default function MelhorarCv({ ia, repoCv, repoMelhorias, aoVoltar }: Prop
                   s={m}
                   aoMudar={decidir}
                   extra={<Pergunta m={m} aoResponder={(r) => responder(m, r)} />}
+                  aoAjustar={(pedido) => ajustar(m, pedido)}
                 />
               ))}
             </section>

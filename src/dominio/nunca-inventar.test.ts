@@ -70,4 +70,23 @@ describe('checarSugestao — nunca inventar', () => {
     const r = checarSugestao(cvBase, 'Usei Airflow. Depois, mais Airflow.')
     expect(r.faltando).toEqual([{ tipo: 'termo', valor: 'Airflow' }])
   })
+
+  it('bloqueia palavra de nível que o CV base não tem (exagero)', () => {
+    const r = checarSugestao(cvBase, 'Engenheira especialista em Databricks, com sólida experiência em PySpark.')
+    expect(r.aprovada).toBe(false)
+    expect(r.faltando).toEqual([
+      { tipo: 'nivel', valor: 'especialista' },
+      { tipo: 'nivel', valor: 'sólida' },
+    ])
+  })
+
+  it('palavra de nível que já está no CV base passa', () => {
+    const r = checarSugestao(`${cvBase}\nEspecialista em Power BI.`, 'Especialista em Power BI, com dashboards para 3 diretorias.')
+    expect(r.aprovada).toBe(true)
+  })
+
+  it('nível no masculino/feminino e plural conta como a mesma palavra', () => {
+    expect(checarSugestao(cvBase, 'Conhecimentos avançados de Python.').faltando).toEqual([{ tipo: 'nivel', valor: 'avançados' }])
+    expect(checarSugestao(`${cvBase}\nPython avançado.`, 'Conhecimentos avançados de Python.').aprovada).toBe(true)
+  })
 })

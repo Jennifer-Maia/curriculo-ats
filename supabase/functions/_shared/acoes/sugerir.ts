@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Acao } from '../acoes.ts'
 import { esquemaCv } from './extrair-cv.ts'
+import { REGRA_NIVEL } from './regras.ts'
 
 const entrada = z.object({
   cv: esquemaCv,
@@ -42,6 +43,7 @@ Regras que você NUNCA pode quebrar:
 - Use só fatos que já estão no CV. Pode trocar palavras por sinônimos usados na vaga.
 - Os requisitos em "Faltas" não podem aparecer em nenhum texto.
 - Não troque o cargo/título da pessoa.
+${REGRA_NIVEL}
 Para cada mudança: "motivo" curto (qual requisito ou palavra-chave da vaga ela atende) e "ganho"
 (0–20, pontos estimados na nota ATS). Use -1 em experiencia/bullet quando não se aplicar.`
 
