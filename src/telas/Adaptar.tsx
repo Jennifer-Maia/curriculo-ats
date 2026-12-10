@@ -24,6 +24,7 @@ import { baixarPdfCv } from '../pdf/baixar'
 import type { RequisitoConferido } from '../dominio/requisitos'
 import type { AvaliacaoIA, Cv, SugestaoPlanaIA } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
+import { analisarCvParaVaga } from '../ia/analisar'
 
 type Props = {
   idVaga: string
@@ -62,6 +63,9 @@ export default function Adaptar(props: Props) {
   /** Sugestão com a caixa de perguntas aberta e respostas já dadas nesta tela. */
   const [perguntando, setPerguntando] = useState<Sugestao | null>(null)
   const [respostas, setRespostas] = useState<Respostas>({})
+  /** Nota completa (regras + IA) do CV adaptado, depois de "Reanalisar o CV adaptado". */
+  const [reanalise, setReanalise] = useState<number | null>(null)
+  const [reanalisando, setReanalisando] = useState(false)
 
   useEffect(() => {
     let ativo = true
@@ -94,12 +98,19 @@ export default function Adaptar(props: Props) {
   const notas = useMemo(() => {
     if (!dados?.vaga || !dados.cv) return null
     const base = { vaga: dados.vaga, evidencias: dados.evidencias, ia: dados.avaliacao, hoje: mesAtual() }
-    const adaptado = aplicarSugestoes(dados.cv, dados.adaptacao?.sugestoes ?? [])
-    return {
-      adaptado,
-      antes: montarAnalise({ ...base, cv: dados.cv }).notaFinal,
-      agora: montarAnalise({ ...base, cv: adaptado }).notaFinal,
-    }
+    const cv = dados.cv
+    const nota = (c: Cv) => montarAnalise({ ...base, cv: c }).notaFinal
+    const sugestoes = dados.adaptacao?.sugestoes ?? []
+    const adaptado = aplicarSugestoes(cv, sugestoes)
+    const antes = nota(cv)
+    // Quanto cada sugestão soma de verdade na nota, se for aceita (mesma conta da nota "com as mudanças").
+    const ganhos = new Map(
+      sugestoes.map((s) => {
+        const sozinha = { ...s, estado: s.estado === 'editada' ? ('editada' as const) : ('aceita' as const) }
+        return [s.id, Math.max(0, nota(aplicarSugestoes(cv, [sozinha])) - antes)]
+      }),
+    )
+    return { adaptado, antes, agora: nota(adaptado), ganhos }
   }, [dados])
 
   async function gerar() {
@@ -136,6 +147,7 @@ export default function Adaptar(props: Props) {
     const sugestoes = dados.adaptacao.sugestoes.map((s) => (s.id === nova.id ? nova : s))
     const adaptacao = { ...dados.adaptacao, sugestoes }
     setDados({ ...dados, adaptacao })
+    setReanalise(null)
     const cvAdaptado = aplicarSugestoes(dados.cv, sugestoes)
     const nota = montarAnalise({
       cv: cvAdaptado,
@@ -165,6 +177,21 @@ export default function Adaptar(props: Props) {
       return null
     } catch (e) {
       return e instanceof ErroIA ? e.message : 'Não deu para reescrever agora. Tente de novo.'
+    }
+  }
+
+  /** Análise completa (com IA) do CV adaptado. Não substitui a análise do CV base. */
+  async function reanalisar() {
+    if (!dados?.vaga || !notas) return
+    setErro(null)
+    setReanalisando(true)
+    try {
+      const { evidencias, avaliacao } = await analisarCvParaVaga(ia, dados.vaga, notas.adaptado)
+      setReanalise(montarAnalise({ cv: notas.adaptado, vaga: dados.vaga, evidencias, ia: avaliacao, hoje: mesAtual() }).notaFinal)
+    } catch (e) {
+      setErro(e instanceof ErroIA ? e.message : 'Não deu para reanalisar agora. Tente de novo.')
+    } finally {
+      setReanalisando(false)
     }
   }
 
@@ -244,7 +271,18 @@ export default function Adaptar(props: Props) {
                 {notas.antes} → {notas.agora}
                 <small>/100</small>
               </p>
-              <p className="decomposicao">Nota ATS do CV base → com as mudanças aceitas</p>
+              <p className="decomposicao">Nota ATS do CV base → com as mudanças aceitas (estimativa)</p>
+              {notas.agora === notas.antes && <p className="dica">Aceite sugestões para ver a nota subir.</p>}
+              <p className="dica">
+                Os pontos de cada sugestão já estão nessa conta. Requisitos contam pela sua experiência real, e a
+                avaliação da IA (40% da nota) só muda ao reanalisar o CV adaptado.
+              </p>
+              {reanalise !== null && (
+                <p className="sucesso">Nota completa do CV adaptado: {reanalise}/100 (regras + nova avaliação da IA)</p>
+              )}
+              <button type="button" className="botao-secundario" onClick={reanalisar} disabled={reanalisando}>
+                {reanalisando ? 'Reanalisando… (até 1 min)' : 'Reanalisar o CV adaptado'}
+              </button>
               <p className="progresso">
                 {progressoPorSecao(adaptacao.sugestoes).map((p) => (
                   <span key={p.secao} className="selo">
@@ -262,7 +300,14 @@ export default function Adaptar(props: Props) {
           {adaptacao && (
             <section aria-label="Sugestões">
               {adaptacao.sugestoes.map((s) => (
-                <CartaoSugestao key={s.id} cv={cv} s={s} aoMudar={mudar} aoResponder={() => setPerguntando(s)} />
+                <CartaoSugestao
+                  key={s.id}
+                  cv={cv}
+                  s={s}
+                  ganho={notas?.ganhos.get(s.id) ?? 0}
+                  aoMudar={mudar}
+                  aoResponder={() => setPerguntando(s)}
+                />
               ))}
             </section>
           )}

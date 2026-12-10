@@ -19,8 +19,11 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
   extra?: ReactNode
   /** Abre as perguntas sobre o que não está no CV base (só quando bloqueada). */
   aoResponder?: () => void
+  /** Pontos que a sugestão soma de fato na nota (calculado pelo app); sem isso, usa a estimativa da IA. */
+  ganho?: number
 }) {
   const { cv, s, aoMudar, extra, aoResponder } = props
+  const ganho = props.ganho ?? s.ganho
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(textoFinal(s))
   const idTexto = useId()
@@ -32,7 +35,7 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
     <article className={`sugestao sugestao-${s.estado}`}>
       <header className="sugestao-topo">
         <span className="onde">{onde(cv, s)}</span>
-        {s.ganho > 0 && <span className="ganho">+{s.ganho} pts (estimado)</span>}
+        {ganho > 0 && <span className="ganho">+{ganho} pts{props.ganho === undefined ? ' (estimado)' : ''}</span>}
       </header>
       <div className="diff">
         <p className={semMudanca ? '' : 'antes'}>{s.antes}</p>
