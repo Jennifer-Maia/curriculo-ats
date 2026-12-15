@@ -88,12 +88,12 @@ describe('App', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para entrar')
   })
 
-  it('com login, mostra o Início com nome do app, Nova vaga e estado vazio', async () => {
+  it('com login, mostra o Início com nome do app, saudação, Nova vaga e estado vazio', async () => {
     montar(usuaria)
     expect(await screen.findByRole('button', { name: 'Nova vaga' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Currículo ATS' })).toBeInTheDocument()
+    expect(screen.getByText('Currículo ATS')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Olá, Pessoa.' })).toBeInTheDocument()
     expect(await screen.findByText('Nenhuma vaga salva ainda.')).toBeInTheDocument()
-    expect(screen.getByText(/Pessoa Teste/)).toBeInTheDocument()
   })
 
   it('Sair chama o logout e volta para Entrar', async () => {

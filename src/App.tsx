@@ -5,6 +5,7 @@ import { pegarCompartilhamentoPendente, type Compartilhamento } from './comparti
 import type { Grupo } from './dominio/organizar'
 import type { Servicos } from './servicos'
 import Entrar from './telas/Entrar'
+import Moldura, { type Destino } from './telas/Moldura'
 import Inicio from './telas/Inicio'
 import MeuCvBase from './telas/MeuCvBase'
 import NovaVaga from './telas/NovaVaga'
@@ -93,94 +94,112 @@ export default function App({ servicos }: { servicos: Servicos }) {
   if (sessao.tipo === 'fora') {
     return <Entrar aoEntrar={() => auth.entrarComGoogle()} />
   }
+  const usuario = sessao.usuario
 
-  switch (tela.nome) {
-    case 'cv-base':
-      return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={voltar} aoMelhorar={() => setTela({ nome: 'melhorar' })} />
-    case 'melhorar':
-      return (
-        <MelhorarCv ia={ia} repoCv={cvBase} repoMelhorias={melhorias} aoVoltar={voltar} />
-      )
-    case 'nova-vaga':
-      return (
-        <NovaVaga
-          ia={ia}
-          repo={vagas}
-          buscador={servicos.buscarVaga}
-          textoInicial={sugestao ? textoDaSugestao(sugestao) : compartilhado?.texto}
-          linkInicial={sugestao ? sugestao.link : compartilhado?.link}
-          aoVoltar={voltar}
-          aoSalvar={(id) => {
-            esquecerCompartilhado()
-            if (sugestao) void sugestoes.decidir(sugestao.id, 'trazida').catch(() => {})
-            setSugestao(null)
-            setTela({ nome: 'vaga', id })
-          }}
-        />
-      )
-    case 'vaga':
-      return (
-        <Vaga
-          idVaga={tela.id}
-          ia={ia}
-          repoVagas={vagas}
-          repoCv={cvBase}
-          repoEvidencias={evidencias}
-          repoAvaliacoes={avaliacoes}
-          repoPreferencias={preferencias}
-          repoCandidaturas={candidaturas}
-          aoVoltar={voltar}
-          aoAdaptar={() => setTela({ nome: 'adaptar', id: tela.id })}
-        />
-      )
-    case 'adaptar':
-      return (
-        <Adaptar
-          idVaga={tela.id}
-          ia={ia}
-          repoVagas={vagas}
-          repoCv={cvBase}
-          repoEvidencias={evidencias}
-          repoAvaliacoes={avaliacoes}
-          repoAdaptacoes={adaptacoes}
-          repoCandidaturas={candidaturas}
-          repoFatos={fatos}
-          aoVoltar={voltar}
-        />
-      )
-    case 'sugeridas':
-      return (
-        <VagasSugeridas
-          repo={sugestoes}
-          repoCv={cvBase}
-          aoVoltar={voltar}
-          aoTrazer={(v) => {
-            setSugestao(v)
-            setTela({ nome: 'nova-vaga' })
-          }}
-        />
-      )
-    case 'preferencias':
-      return <Preferencias repo={preferencias} aoVoltar={voltar} />
-    case 'candidaturas':
-      return <Candidaturas repo={candidaturas} aoVoltar={voltar} aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })} />
-    default:
-      return (
-        <Inicio
-          usuario={sessao.usuario}
-          repoVagas={vagas}
-          repoCandidaturas={candidaturas}
-          repoAvaliacoes={avaliacoes}
-          aba={aba}
-          aoMudarAba={setAba}
-          aoSair={() => void auth.sair().catch(() => {})}
-          aoAbrirCvBase={() => setTela({ nome: 'cv-base' })}
-          aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}
-          aoAbrirPreferencias={() => setTela({ nome: 'preferencias' })}
-          aoNovaVaga={() => setTela({ nome: 'nova-vaga' })}
-          aoAbrirSugeridas={() => setTela({ nome: 'sugeridas' })}
-          aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })}
-        />
-      )
+  /** Atalhos da navegação (spec 0016). */
+  const ir = (destino: Destino) => {
+    if (destino === 'nova-vaga') {
+      esquecerCompartilhado()
+      setSugestao(null)
+    }
+    setTela({ nome: destino })
+  }
+
+  return (
+    <Moldura atual={tela.nome} aoIr={ir}>
+      {conteudo()}
+    </Moldura>
+  )
+
+  function conteudo() {
+    switch (tela.nome) {
+      case 'cv-base':
+        return <MeuCvBase ia={ia} repo={cvBase} aoVoltar={voltar} aoMelhorar={() => setTela({ nome: 'melhorar' })} />
+      case 'melhorar':
+        return (
+          <MelhorarCv ia={ia} repoCv={cvBase} repoMelhorias={melhorias} aoVoltar={voltar} />
+        )
+      case 'nova-vaga':
+        return (
+          <NovaVaga
+            ia={ia}
+            repo={vagas}
+            buscador={servicos.buscarVaga}
+            textoInicial={sugestao ? textoDaSugestao(sugestao) : compartilhado?.texto}
+            linkInicial={sugestao ? sugestao.link : compartilhado?.link}
+            aoVoltar={voltar}
+            aoSalvar={(id) => {
+              esquecerCompartilhado()
+              if (sugestao) void sugestoes.decidir(sugestao.id, 'trazida').catch(() => {})
+              setSugestao(null)
+              setTela({ nome: 'vaga', id })
+            }}
+          />
+        )
+      case 'vaga':
+        return (
+          <Vaga
+            idVaga={tela.id}
+            ia={ia}
+            repoVagas={vagas}
+            repoCv={cvBase}
+            repoEvidencias={evidencias}
+            repoAvaliacoes={avaliacoes}
+            repoPreferencias={preferencias}
+            repoCandidaturas={candidaturas}
+            aoVoltar={voltar}
+            aoAdaptar={() => setTela({ nome: 'adaptar', id: tela.id })}
+          />
+        )
+      case 'adaptar':
+        return (
+          <Adaptar
+            idVaga={tela.id}
+            ia={ia}
+            repoVagas={vagas}
+            repoCv={cvBase}
+            repoEvidencias={evidencias}
+            repoAvaliacoes={avaliacoes}
+            repoAdaptacoes={adaptacoes}
+            repoCandidaturas={candidaturas}
+            repoFatos={fatos}
+            aoVoltar={voltar}
+          />
+        )
+      case 'sugeridas':
+        return (
+          <VagasSugeridas
+            repo={sugestoes}
+            repoCv={cvBase}
+            aoVoltar={voltar}
+            aoTrazer={(v) => {
+              setSugestao(v)
+              setTela({ nome: 'nova-vaga' })
+            }}
+          />
+        )
+      case 'preferencias':
+        return <Preferencias repo={preferencias} aoVoltar={voltar} />
+      case 'candidaturas':
+        return <Candidaturas repo={candidaturas} aoVoltar={voltar} aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })} />
+      default:
+        return (
+          <Inicio
+            usuario={usuario}
+            repoVagas={vagas}
+            repoCandidaturas={candidaturas}
+            repoAvaliacoes={avaliacoes}
+            aba={aba}
+            aoMudarAba={setAba}
+            aoSair={() => void auth.sair().catch(() => {})}
+            aoAbrirCvBase={() => setTela({ nome: 'cv-base' })}
+            aoAbrirCandidaturas={() => setTela({ nome: 'candidaturas' })}
+            aoAbrirPreferencias={() => setTela({ nome: 'preferencias' })}
+            aoNovaVaga={() => setTela({ nome: 'nova-vaga' })}
+            aoAbrirSugeridas={() => setTela({ nome: 'sugeridas' })}
+            aoAbrirVaga={(id) => setTela({ nome: 'vaga', id })}
+          />
+        )
+    }
   }
 }

@@ -26,6 +26,12 @@ type Props = {
 
 const RECENTES = 5
 
+/** "Ana" de "Ana Souza"; sem nome, a parte antes do @ do e-mail. */
+function primeiroNome(u: Usuario): string {
+  const nome = u.nome?.trim().split(/\s+/)[0]
+  return nome || u.email?.split('@')[0] || 'você'
+}
+
 export default function Inicio(props: Props) {
   const { usuario, repoVagas, repoCandidaturas, repoAvaliacoes, aba, aoMudarAba, aoSair, aoAbrirCvBase, aoAbrirCandidaturas, aoAbrirPreferencias, aoNovaVaga, aoAbrirSugeridas, aoAbrirVaga } = props
   const [candidaturas, setCandidaturas] = useState<Candidatura[] | null>(null)
@@ -44,31 +50,35 @@ export default function Inicio(props: Props) {
 
   return (
     <main className="pagina">
-      <header className="topo">
+      <div className="painel-boas-vindas">
         <div className="topo-linha">
-          <h1>Currículo ATS</h1>
+          <span className="rotulo-nota">Seu painel</span>
           <button type="button" className="botao-secundario" onClick={aoSair}>
             Sair
           </button>
         </div>
-        <p className="subtitulo">Olá, {usuario.nome ?? usuario.email ?? 'você'}.</p>
-      </header>
+        <h1>Olá, {primeiroNome(usuario)}.</h1>
+        <p>Cole uma vaga, veja sua nota ATS e adapte o currículo, sem inventar nada.</p>
+        <button type="button" className="botao-principal" onClick={aoNovaVaga}>
+          Nova vaga
+        </button>
+      </div>
 
-      <button type="button" className="botao-principal" onClick={aoNovaVaga}>
-        Nova vaga
-      </button>
-
-      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirSugeridas}>
-        Vagas sugeridas
-      </button>
-
-      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirCvBase}>
-        Meu CV base
-      </button>
-
-      <button type="button" className="botao-secundario botao-largo" onClick={aoAbrirPreferencias}>
-        Preferências
-      </button>
+      <div className="atalhos">
+        {[
+          { rotulo: 'Vagas sugeridas', dica: 'Vagas novas que combinam com você', icone: '✦', ao: aoAbrirSugeridas },
+          { rotulo: 'Meu CV base', dica: 'Seu currículo de partida', icone: '▤', ao: aoAbrirCvBase },
+          { rotulo: 'Preferências', dica: 'Modelo, local e salário', icone: '⚙', ao: aoAbrirPreferencias },
+        ].map((a) => (
+          <button key={a.rotulo} type="button" className="atalho" aria-label={a.rotulo} onClick={a.ao}>
+            <span className="atalho-icone" aria-hidden="true">
+              {a.icone}
+            </span>
+            <strong>{a.rotulo}</strong>
+            <small>{a.dica}</small>
+          </button>
+        ))}
+      </div>
 
       <section aria-labelledby="titulo-candidaturas">
         <div className="topo-linha">

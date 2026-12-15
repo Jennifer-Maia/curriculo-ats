@@ -25,3 +25,6 @@ dev-dist/
 # Supabase CLI (arquivos locais)
 supabase/.temp/
 supabase/.branches/
+
+# Referências visuais (vídeos/prints grandes)
+src/referencia-visual/
