@@ -158,6 +158,14 @@ describe('Tela Vaga', () => {
     expect(screen.getByRole('button', { name: 'Analisar de novo' })).toBeInTheDocument()
   })
 
+  it('depois da análise, diz se vale a pena se candidatar (spec 0014)', async () => {
+    render(<Vaga idVaga="v1" {...servicos()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Analisar meu CV para esta vaga' }))
+    const veredito = await screen.findByLabelText('Vale a pena se candidatar?')
+    expect(veredito).toHaveTextContent(/Candidate-se já|Vale a pena se candidatar|Dá para tentar|Chance baixa/)
+    expect(veredito).toHaveTextContent(/\d+ de 2 requisitos obrigatórios|75|ATS/)
+  })
+
   it('depois da análise, oferece adaptar o CV', async () => {
     const aoAdaptar = vi.fn()
     render(<Vaga idVaga="v1" {...servicos()} aoAdaptar={aoAdaptar} />)
