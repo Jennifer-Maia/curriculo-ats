@@ -38,6 +38,7 @@ function montar(inicial: Usuario | null, opcoes: { auth?: Partial<Autenticacao>;
     adaptacoes: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
     melhorias: { carregar: vi.fn().mockResolvedValue(null), criar: vi.fn(), atualizar: vi.fn() },
     sugestoes: { listar: vi.fn().mockResolvedValue(opcoes.sugeridas ?? []), decidir: vi.fn(), buscarAgora: vi.fn() },
+    fatos: { listar: vi.fn().mockResolvedValue([]), salvar: vi.fn(), excluir: vi.fn() },
     preferencias: { carregar: vi.fn().mockResolvedValue(PREFERENCIAS_VAZIAS), salvar: vi.fn() },
     candidaturas: { registrar: vi.fn(), listar: vi.fn().mockResolvedValue([]), daVaga: vi.fn().mockResolvedValue(null), mudarStatus: vi.fn(), marcar: vi.fn() },
   }

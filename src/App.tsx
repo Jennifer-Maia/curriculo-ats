@@ -28,7 +28,7 @@ type Tela =
   | { nome: 'sugeridas' }
 
 export default function App({ servicos }: { servicos: Servicos }) {
-  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias, melhorias, sugestoes } = servicos
+  const { auth, ia, cvBase, vagas, evidencias, avaliacoes, adaptacoes, candidaturas, preferencias, melhorias, sugestoes, fatos } = servicos
   const sessao = useSessao(auth)
   // Vaga compartilhada pelo Android (fica guardada até sair da Nova vaga, mesmo se precisar logar antes).
   const [compartilhado, setCompartilhado] = useState<Compartilhamento | null>(() => pegarCompartilhamentoPendente())
@@ -144,6 +144,7 @@ export default function App({ servicos }: { servicos: Servicos }) {
           repoAvaliacoes={avaliacoes}
           repoAdaptacoes={adaptacoes}
           repoCandidaturas={candidaturas}
+          repoFatos={fatos}
           aoVoltar={voltar}
         />
       )

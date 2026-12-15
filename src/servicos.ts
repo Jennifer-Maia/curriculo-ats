@@ -6,6 +6,7 @@ import type { RepositorioPreferencias } from './dados/preferencias'
 import type { RepositorioMelhorias } from './dados/melhorias'
 import type { RepositorioCv } from './dados/cv-base'
 import type { RepositorioEvidencias } from './dados/evidencias'
+import type { RepositorioFatos } from './dados/fatos'
 import type { RepositorioVagas } from './dados/vagas'
 import type { RepositorioSugestoes } from './dados/sugestoes'
 import type { BuscadorVaga, ClienteIA } from './ia/cliente'
@@ -24,4 +25,5 @@ export type Servicos = {
   preferencias: RepositorioPreferencias
   melhorias: RepositorioMelhorias
   sugestoes: RepositorioSugestoes
+  fatos: RepositorioFatos
 }

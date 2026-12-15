@@ -15,6 +15,18 @@ const entrada = z.object({
   comprovados: z.array(z.object({ requisito: z.string(), trechos: z.array(z.string()) })),
   /** Requisitos que o CV não comprova: nunca podem entrar no texto. */
   faltas: z.array(z.string()),
+  /** Fatos que a pessoa confirmou nas "Perguntas desta vaga" (spec 0015). */
+  fatos: z
+    .array(
+      z.object({
+        assunto: z.string().max(200),
+        nivel: z.enum(['sim', 'pouco', 'nao']),
+        resposta: z.string().max(600),
+        experiencia: z.number().int(),
+      }),
+    )
+    .max(100)
+    .default([]),
 })
 
 const saida = z.object({
@@ -40,7 +52,9 @@ Proponha de 4 a 12 mudanças, uma por item:
   Pode renomear para o termo da vaga só se for a mesma coisa (ex.: "Git" → "Git/GitHub" se o CV citar GitHub).
 Regras que você NUNCA pode quebrar:
 - Não invente números, ferramentas, empresas, cargos, datas, certificações ou responsabilidades.
-- Use só fatos que já estão no CV. Pode trocar palavras por sinônimos usados na vaga.
+- Use só fatos que já estão no CV ou nos "Fatos confirmados pela pessoa". Pode trocar palavras por sinônimos usados na vaga.
+- Fatos confirmados: use as palavras e números da resposta, na experiência indicada. "sei um pouco" = só
+  "noções de"/"conhecimentos em". "não tenho" = proibido, como as faltas.
 - Os requisitos em "Faltas" não podem aparecer em nenhum texto.
 - Não troque o cargo/título da pessoa.
 ${REGRA_NIVEL}
@@ -51,7 +65,7 @@ export const sugerir: Acao<z.infer<typeof entrada>, z.infer<typeof saida>> = {
   entrada,
   saida,
   podeReserva: true,
-  montar: ({ cv, vaga, comprovados, faltas }) => ({
+  montar: ({ cv, vaga, comprovados, faltas, fatos = [] }) => ({
     sistema: SISTEMA,
     mensagem: [
       `Vaga: ${vaga.cargo}`,
@@ -63,6 +77,15 @@ export const sugerir: Acao<z.infer<typeof entrada>, z.infer<typeof saida>> = {
       ...comprovados.map((c) => `- ${c.requisito}: ${c.trechos.map((t) => `"${t}"`).join(' / ')}`),
       '',
       `Faltas (não usar): ${faltas.join('; ') || '(nenhuma)'}`,
+      '',
+      'Fatos confirmados pela pessoa:',
+      ...(fatos.length
+        ? fatos.map(
+            (f) =>
+              `- ${f.assunto} (${f.nivel === 'sim' ? 'é verdade' : f.nivel === 'pouco' ? 'sei um pouco' : 'não tenho'})` +
+              `${f.experiencia >= 0 ? ` [exp ${f.experiencia}]` : ''}${f.resposta.trim() ? `: ${f.resposta.trim()}` : ''}`,
+          )
+        : ['(nenhum)']),
       '',
       'CV:',
       `Resumo: ${cv.resumo}`,

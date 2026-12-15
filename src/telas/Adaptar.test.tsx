@@ -12,6 +12,8 @@ import type { Cv, SugestaoPlanaIA } from '../dominio/tipos'
 import type { Sugestao } from '../dominio/adaptar'
 import type { RepositorioCandidaturas } from '../dados/candidaturas'
 import type { Candidatura } from '../dominio/candidaturas'
+import type { RepositorioFatos } from '../dados/fatos'
+import type { Fato } from '../dominio/fatos'
 
 const cv: Cv = {
   contato: { nome: 'Ana', email: 'ana@ex.com', telefone: '1', local: 'SP' },
@@ -42,7 +44,7 @@ const planas: SugestaoPlanaIA[] = [
   { tipo: 'bullet', experiencia: 0, bullet: 1, depois: 'Painéis no Tableau para 3 áreas', motivo: 'inventou', ganho: 2 },
 ]
 
-function servicos(salva: Adaptacao | null = null) {
+function servicos(salva: Adaptacao | null = null, fatos: Fato[] = []) {
   const ia: ClienteIA = { chamar: vi.fn().mockResolvedValue({ sugestoes: planas }) }
   const repoVagas = { obter: vi.fn().mockResolvedValue(vaga) } as unknown as RepositorioVagas
   const repoCv: RepositorioCv = {
@@ -76,7 +78,12 @@ function servicos(salva: Adaptacao | null = null) {
     mudarStatus: vi.fn(),
     marcar: vi.fn(),
   }
-  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas }
+  const repoFatos: RepositorioFatos = {
+    listar: vi.fn().mockResolvedValue(fatos),
+    salvar: vi.fn(),
+    excluir: vi.fn(),
+  }
+  return { ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, repoFatos }
 }
 
 const candidatura = (idVaga: string, idVersao: string | null): Candidatura => ({
@@ -105,8 +112,33 @@ describe('Tela Adaptar', () => {
       vaga: { cargo: 'Engenheiro de Dados', obrigatorios: ['Python', 'dbt'], desejaveis: [], palavrasChave: ['pipelines'] },
       comprovados: [{ requisito: 'Python', trechos: ['Cargas com Python'] }],
       faltas: ['dbt'],
+      fatos: [],
     })
     expect(s.repoAdaptacoes.criar).toHaveBeenCalled()
+  })
+
+  it('perguntas da vaga (spec 0015): fatos vão para a IA e o requisito confirmado sai das faltas', async () => {
+    const fatos: Fato[] = [
+      { id: 'f1', assunto: 'dbt', requisito: 'dbt', pergunta: '', resposta: 'Modelei 20 tabelas com dbt', nivel: 'sim', experiencia: 0 },
+    ]
+    const s = servicos(null, fatos)
+    await gerar(s)
+    expect(screen.getByRole('region', { name: 'Perguntas desta vaga' })).toBeInTheDocument()
+    expect(s.ia.chamar).toHaveBeenCalledWith(
+      'sugerir',
+      expect.objectContaining({
+        faltas: [],
+        fatos: [{ assunto: 'dbt', nivel: 'sim', resposta: 'Modelei 20 tabelas com dbt', experiencia: 0 }],
+      }),
+    )
+  })
+
+  it('sugestão que usa um fato confirmado não fica bloqueada', async () => {
+    const fatos: Fato[] = [
+      { id: 'f1', assunto: 'Tableau', requisito: '', pergunta: '', resposta: 'Fiz painéis no Tableau', nivel: 'sim', experiencia: 0 },
+    ]
+    const [, segunda] = await gerar(servicos(null, fatos))
+    expect(within(segunda).getByRole('button', { name: 'Aceitar' })).toBeEnabled()
   })
 
   it('mostra antes e depois de cada sugestão', async () => {
