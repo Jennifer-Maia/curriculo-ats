@@ -126,7 +126,7 @@ export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = ex
   }
 
   return (
-    <main className="pagina">
+    <main className="pagina pagina-estreita">
       <header className="topo">
         <div className="topo-linha">
           <h1>Meu CV base</h1>

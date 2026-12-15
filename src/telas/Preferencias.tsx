@@ -70,7 +70,7 @@ export default function Preferencias({ repo, aoVoltar }: Props) {
   }
 
   return (
-    <main className="pagina">
+    <main className="pagina pagina-estreita">
       <header className="topo">
         <div className="topo-linha">
           <h1>Preferências</h1>

@@ -96,7 +96,7 @@ export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, texto
   const mudar = (mudanca: Partial<VagaExtraida>) => vaga && setVaga({ ...vaga, ...mudanca })
 
   return (
-    <main className="pagina">
+    <main className="pagina pagina-estreita">
       <header className="topo">
         <div className="topo-linha">
           <h1>Nova vaga</h1>

@@ -177,6 +177,9 @@ export default function Vaga(props: Props) {
         </p>
       )}
 
+      {/* Computador: duas colunas (nota e decisão | detalhes). Celular: uma coluna, nesta ordem. */}
+      <div className="colunas">
+      <div className="coluna-lateral">
       <section className="decisao" aria-label="Sua decisão">
         {candidatura && foiEnviada(candidatura.status) ? (
           <p className="registrada">
@@ -234,7 +237,6 @@ export default function Vaga(props: Props) {
       )}
 
       {analise && (
-        <>
           <section className={`cartao-nota faixa-${analise.faixa}`} aria-labelledby={idNota}>
             <h2 id={idNota}>Nota ATS</h2>
             <p className="nota-grande">
@@ -266,7 +268,12 @@ export default function Vaga(props: Props) {
               </ul>
             </details>
           </section>
+      )}
+      </div>
 
+      <div className="coluna-principal">
+      {analise && (
+        <>
           {analise.palavras.tem.length + analise.palavras.falta.length > 0 && (
             <section aria-labelledby={idPalavras}>
               <h2 id={idPalavras}>Palavras-chave</h2>
@@ -331,6 +338,8 @@ export default function Vaga(props: Props) {
           </ul>
         </section>
       )}
+      </div>
+      </div>
     </main>
   )
 }

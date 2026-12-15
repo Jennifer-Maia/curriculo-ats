@@ -49,7 +49,7 @@ export default function Inicio(props: Props) {
   }, [repoCandidaturas])
 
   return (
-    <main className="pagina">
+    <main className="pagina pagina-inicio">
       <div className="painel-boas-vindas">
         <div className="topo-linha">
           <span className="rotulo-nota">Seu painel</span>
@@ -80,7 +80,7 @@ export default function Inicio(props: Props) {
         ))}
       </div>
 
-      <section aria-labelledby="titulo-candidaturas">
+      <section className="bloco-candidaturas" aria-labelledby="titulo-candidaturas">
         <div className="topo-linha">
           <h2 id="titulo-candidaturas">Candidaturas recentes</h2>
           <button type="button" className="botao-secundario" onClick={aoAbrirCandidaturas}>

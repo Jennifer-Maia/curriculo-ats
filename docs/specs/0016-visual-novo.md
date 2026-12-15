@@ -19,6 +19,17 @@ Referência: vídeo em `src/referencia-visual/` (fora do git): estilo de fintech
 - **Computador (≥ 900 px):** os mesmos atalhos ficam na barra do topo; conteúdo mais largo.
 - O Início vira um painel: saudação, botão grande "Nova vaga" e cartões de atalho.
 
+## Layout no computador (≥ 1100 px)
+
+Não é a coluna do celular esticada: conteúdo até ~78 rem de largura e em colunas.
+
+- **Início:** painel de boas-vindas + atalhos empilhados ao lado; embaixo, "Minhas vagas" em grade de
+  cartões e "Candidaturas recentes" na coluna da direita.
+- **Vaga e Adaptar:** duas colunas — à esquerda nota, veredito, decisão e perguntas; à direita os
+  detalhes (palavras-chave, pontos de melhoria, requisitos) ou as sugestões.
+- **Listas** (candidaturas, sugeridas, minhas vagas): grade de cartões.
+- **Formulários** (Nova vaga, CV base, Preferências, Melhorar): coluna de até 56 rem.
+
 ## Regras
 
 - Nenhuma mudança de fluxo ou de texto dos botões existentes (testes continuam valendo).

@@ -316,7 +316,9 @@ export default function Adaptar(props: Props) {
       ) : !analisada ? (
         <p className="vazio">Analise a vaga primeiro (botão "Analisar meu CV para esta vaga").</p>
       ) : (
-        <>
+        // Computador: duas colunas (nota e perguntas | sugestões). Celular: uma coluna, nesta ordem.
+        <div className="colunas">
+          <div className="coluna-lateral">
           {notas && adaptacao && (
             <section className="cartao-nota" aria-label="Nota da versão adaptada">
               <div className="antes-depois">
@@ -398,6 +400,9 @@ export default function Adaptar(props: Props) {
           <button type="button" className="botao-principal" onClick={gerar} disabled={gerando}>
             {gerando ? 'Gerando… (até 1 min)' : adaptacao ? 'Gerar sugestões de novo' : 'Gerar sugestões'}
           </button>
+          </div>
+
+          <div className="coluna-principal">
 
           {adaptacao && (
             <section aria-label="Sugestões">
@@ -463,7 +468,8 @@ export default function Adaptar(props: Props) {
               </button>
             )}
           </section>
-        </>
+          </div>
+        </div>
       )}
     </main>
   )

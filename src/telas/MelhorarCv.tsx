@@ -187,7 +187,7 @@ export default function MelhorarCv({ ia, repoCv, repoMelhorias, aoVoltar }: Prop
 
   if (!dados) {
     return (
-      <main className="pagina">
+      <main className="pagina pagina-estreita">
         <div className="topo-linha">{voltar}</div>
         {erro ? <p role="alert" className="erro">{erro}</p> : <p aria-busy="true">Carregando…</p>}
       </main>
@@ -197,7 +197,7 @@ export default function MelhorarCv({ ia, repoCv, repoMelhorias, aoVoltar }: Prop
   const { cv, rodada } = dados
 
   return (
-    <main className="pagina">
+    <main className="pagina pagina-estreita">
       <header className="topo">
         <div className="topo-linha">
           <h1>Melhorar CV base</h1>

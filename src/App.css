@@ -102,7 +102,7 @@ h2 { font-size: 1.15rem; font-weight: 750; letter-spacing: -0.02em; margin: 0 0 
 h3 { letter-spacing: -0.01em; }
 
 /* Seções viram cartões */
-:where(.pagina > section, .pagina > form, .pagina > fieldset, fieldset), .cartao-nota, .previa {
+:where(.pagina > section, .pagina > form, .pagina > fieldset, .colunas > div > section, fieldset), .cartao-nota, .previa {
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: var(--raio);
@@ -111,9 +111,9 @@ h3 { letter-spacing: -0.01em; }
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
-.pagina > section > :last-child { margin-bottom: 0; }
+:where(.pagina > section, .colunas > div > section) > :last-child { margin-bottom: 0; }
 /* Lista de sugestões: os cartões são as próprias sugestões */
-.pagina > section[aria-label='Sugestões'] { background: none; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+section[aria-label='Sugestões'] { background: none; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 fieldset { margin: 0 0 1rem; }
 legend { font-weight: 750; padding: 0 0.4rem; letter-spacing: -0.01em; }
 
@@ -180,6 +180,10 @@ fieldset.campo legend { font-size: 0.9rem; }
 .linha-datas, .linha-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .bloco { border-bottom: 1px dashed var(--borda-forte); padding-bottom: 0.9rem; margin-bottom: 0.9rem; }
 .escondido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Botões lado a lado dentro de um cartão */
+section > button + button, section > .botao-principal + .botao-secundario, section > .botao-secundario + .botao-principal { margin-left: 0.6rem; }
+@media (max-width: 1099px) { .pagina-estreita section > button + button { margin-left: 0; margin-top: 0.6rem; } }
 
 /* Barra de ações fixa (acima da navegação no celular) */
 .acoes {
@@ -426,3 +430,59 @@ fieldset.campo legend { font-size: 0.9rem; }
 }
 .pagina-entrar .subtitulo { font-size: 1.1rem; }
 .pagina-entrar .botao-principal { width: 100%; font-size: 1.05rem; }
+
+/* ---------- Computador (spec 0016, ajuste): layout próprio, não a coluna do celular esticada ---------- */
+.colunas, .coluna-lateral, .coluna-principal { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.coluna-principal:empty { display: none; }
+
+@media (min-width: 1100px) {
+  .pagina { max-width: 78rem; padding: 2.5rem 2.5rem 3rem; gap: 1.75rem; }
+  .pagina.pagina-estreita { max-width: 56rem; }
+  .topo h1 { font-size: 3rem; }
+
+  /* Duas colunas: lateral (nota, decisão, perguntas) | principal (detalhes, sugestões) */
+  .colunas { display: grid; grid-template-columns: minmax(22rem, 27rem) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+  .colunas:has(> .coluna-principal:empty) { grid-template-columns: minmax(0, 42rem); }
+  .coluna-lateral .cartao-nota { order: -1; }
+
+  /* Início: painel + atalhos em cima; vagas e candidaturas embaixo */
+  .pagina-inicio { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr); gap: 1.5rem; align-items: start; }
+  .pagina-inicio > * { min-width: 0; }
+  .painel-boas-vindas { grid-column: 1; grid-row: 1; min-height: 100%; justify-content: center; padding: 2.5rem; gap: 1.25rem; }
+  .painel-boas-vindas h1 { font-size: 4rem; }
+  .painel-boas-vindas p { font-size: 1.1rem; }
+  .atalhos { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; gap: 0.75rem; }
+  .atalho, .atalho:last-child:nth-child(odd) {
+    grid-column: auto; min-height: 0;
+    display: grid; grid-template-columns: 2.75rem 1fr; grid-template-rows: auto auto; column-gap: 0.9rem; align-items: center;
+    padding: 1.1rem 1.25rem;
+  }
+  .atalho-icone {
+    grid-row: 1 / span 2; margin: 0; width: 2.75rem; height: 2.75rem; display: grid; place-items: center;
+    border-radius: 0.9rem; background: color-mix(in srgb, var(--destaque) 16%, transparent); color: var(--destaque-tinta);
+  }
+  .bloco-vagas { grid-column: 1; grid-row: 2; }
+  .bloco-candidaturas { grid-column: 2; grid-row: 2; }
+  .bloco-candidaturas .lista-vagas { display: flex; }
+
+  /* Listas viram grade de cartões */
+  .lista-vagas { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0.85rem; }
+  /* Cada item vira um cartão só (título + ações dentro) */
+  .lista-vagas > li {
+    display: flex; flex-direction: column; gap: 0.6rem; padding: 0.35rem 0.35rem 0.75rem;
+    border: 1px solid var(--borda); border-radius: var(--raio-pequeno); background: var(--superficie-forte);
+    transition: border-color 0.15s;
+  }
+  .lista-vagas > li:hover { border-color: var(--borda-forte); }
+  .lista-vagas > li > .item-vaga { flex: 1; border: 0; background: none; padding: 0.75rem 0.85rem 0.25rem; }
+  .lista-vagas > li > :not(.item-vaga) { margin: 0 0.85rem; }
+  .lista-vagas > li:not(:has(> :not(.item-vaga))) { padding-bottom: 0.35rem; }
+
+  /* Formulários: campos lado a lado quando couber */
+  .pagina-estreita .acoes { border-radius: 999px; }
+}
+
+@media (min-width: 1400px) {
+  .pagina { max-width: 84rem; }
+  .colunas { grid-template-columns: minmax(24rem, 29rem) minmax(0, 1fr); }
+}

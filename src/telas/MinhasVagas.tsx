@@ -82,7 +82,7 @@ export default function MinhasVagas({ repoVagas, repoCandidaturas, repoAvaliacoe
   const atual = aba ?? (grupos && GRUPOS.find((g) => grupos[g].length > 0)) ?? 'analisar'
 
   return (
-    <section aria-labelledby="titulo-vagas">
+    <section className="bloco-vagas" aria-labelledby="titulo-vagas">
       <h2 id="titulo-vagas">Minhas vagas</h2>
       {erro && (
         <p role="alert" className="erro">
