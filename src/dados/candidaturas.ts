@@ -31,13 +31,16 @@ async function completar(supabase: SupabaseClient, linhas: Linha[]): Promise<Can
   const [vagas, versoes] = await Promise.all([
     supabase.from('vagas').select('id, cargo, empresa').in('id', idsVagas),
     idsVersoes.length
-      ? supabase.from('cv_versoes').select('id, nota_ats').in('id', idsVersoes)
+      ? supabase.from('cv_versoes').select('id, nota_ats, nota_completa').in('id', idsVersoes)
       : Promise.resolve({ data: [], error: null }),
   ])
   if (vagas.error) throw vagas.error
   if (versoes.error) throw versoes.error
   const vaga = new Map((vagas.data ?? []).map((v) => [v.id as string, v]))
-  const nota = new Map((versoes.data ?? []).map((v) => [v.id as string, v.nota_ats as number | null]))
+  // A nota depois da adaptação (análise completa, spec 0014) vale mais que a estimativa.
+  const nota = new Map(
+    (versoes.data ?? []).map((v) => [v.id as string, (v.nota_completa ?? v.nota_ats) as number | null]),
+  )
   return linhas.map((l) => ({
     id: l.id,
     idVaga: l.vaga_id,
