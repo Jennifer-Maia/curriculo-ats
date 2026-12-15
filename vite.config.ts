@@ -22,8 +22,8 @@ export default defineConfig({
           method: 'GET',
           params: { title: 'title', text: 'text', url: 'url' },
         },
-        background_color: '#ffffff',
-        theme_color: '#1e3a8a',
+        background_color: '#070b08',
+        theme_color: '#070b08',
         icons: [
           { src: '/icone-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icone-512.png', sizes: '512x512', type: 'image/png' },
