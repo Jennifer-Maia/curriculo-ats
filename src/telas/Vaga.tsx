@@ -10,6 +10,7 @@ import type { RepositorioEvidencias } from '../dados/evidencias'
 import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
 import { montarAnalise } from '../dominio/analise'
 import { PESO_REGRAS_NA_FINAL } from '../dominio/nota-regras'
+import CartaoVeredito from './CartaoVeredito'
 import type { RequisitoConferido } from '../dominio/requisitos'
 import type { AvaliacaoIA, Cv, SecaoCv, StatusRequisito } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
@@ -249,6 +250,11 @@ export default function Vaga(props: Props) {
               )}
             </p>
             {analise.resumoIA && <p>{analise.resumoIA}</p>}
+            <CartaoVeredito
+              nota={analise.notaFinal}
+              obrigatoriosEmFalta={evidencias.filter((e) => e.obrigatorio && e.status === 'falta').length}
+              totalObrigatorios={evidencias.filter((e) => e.obrigatorio).length}
+            />
             <details>
               <summary>Como a parte de regras foi calculada</summary>
               <ul>

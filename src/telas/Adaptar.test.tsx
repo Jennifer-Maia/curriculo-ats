@@ -70,6 +70,7 @@ function servicos(salva: Adaptacao | null = null, fatos: Fato[] = []) {
       sugestoes: sugestoes.map((s: Sugestao, i: number) => ({ ...s, id: `s${i}` })),
     })),
     atualizar: vi.fn().mockResolvedValue(undefined),
+    salvarNotaDepois: vi.fn().mockResolvedValue(undefined),
   }
   const repoCandidaturas: RepositorioCandidaturas = {
     registrar: vi.fn(async (idVaga: string, idVersao: string | null) => candidatura(idVaga, idVersao)),
@@ -256,27 +257,26 @@ describe('Tela Adaptar', () => {
     expect(within(segunda).queryByText(/pts/)).not.toBeInTheDocument()
   })
 
-  it('a nota com as mudanças sobe exatamente o ganho das sugestões aceitas', async () => {
+  it('mostra a nota antes; "Calcular nota depois" só ativa com sugestão aceita', async () => {
     const [primeira] = await gerar(servicos())
-    const nota = () => screen.getByLabelText('Nota da versão adaptada').querySelector('.nota-grande')?.textContent ?? ''
-    const [antes, agora] = nota().match(/\d+/g)!.map(Number)
-    expect(agora).toBe(antes)
-    expect(screen.getByText(/Aceite sugestões para ver a nota subir/)).toBeInTheDocument()
-    const ganho = Number(within(primeira).getByText(/\+\d+ pts/).textContent?.match(/\+(\d+)/)?.[1])
+    const cartao = screen.getByLabelText('Nota da versão adaptada')
+    expect(within(cartao).getByText('Antes')).toBeInTheDocument()
+    const botao = within(cartao).getByRole('button', { name: 'Calcular nota depois da adaptação' })
+    expect(botao).toBeDisabled()
     await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
-    expect(nota().match(/\d+/g)!.map(Number).slice(0, 2)).toEqual([antes, antes + ganho])
+    expect(botao).toBeEnabled()
   })
 
-  it('reanalisar o CV adaptado: chama a IA com o CV adaptado e mostra a nota completa', async () => {
+  it('calcular nota depois: analisa o CV adaptado, mostra antes → depois com o veredito, e salva', async () => {
     const s = servicos()
     const [primeira] = await gerar(s)
     await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
     vi.mocked(s.ia.chamar).mockImplementation(async (f: string) =>
       f === 'avaliar'
-        ? { nota: 90, resumo: '', achados: [] }
-        : { ligacoes: [{ requisito: 'Python', status: 'comprovado', trechos: [] }] },
+        ? { nota: 95, resumo: '', achados: [] }
+        : { ligacoes: [{ indice: 0, status: 'comprovado', trechos: [{ secao: 'experiencia', trecho: 'Pipelines de carga com Python' }] }] },
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Reanalisar o CV adaptado' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Calcular nota depois da adaptação' }))
     expect(s.ia.chamar).toHaveBeenCalledWith(
       'avaliar',
       expect.objectContaining({
@@ -285,9 +285,40 @@ describe('Tela Adaptar', () => {
         }),
       }),
     )
-    expect(await screen.findByText(/Nota completa do CV adaptado: \d+\/100/)).toBeInTheDocument()
+    const depois = await screen.findByLabelText('Nota depois')
+    const nota = Number(depois.textContent?.match(/\d+/)?.[0])
+    expect(nota).toBeGreaterThan(Number(screen.getByLabelText('Nota antes').textContent?.match(/\d+/)?.[0]))
+    expect(s.repoAdaptacoes.salvarNotaDepois).toHaveBeenCalledWith('ver1', nota)
+    expect(screen.getByLabelText('Vale a pena se candidatar?')).toHaveTextContent(/Candidate-se já|Vale a pena/)
     // A análise do CV base continua a mesma (não é sobrescrita).
     expect(s.repoAvaliacoes.salvar).not.toHaveBeenCalled()
+  })
+
+  it('mudar uma sugestão depois de calcular apaga a nota depois (precisa recalcular)', async () => {
+    const s = servicos()
+    const [primeira, segunda] = await gerar(s)
+    await userEvent.click(within(primeira).getByRole('button', { name: 'Aceitar' }))
+    vi.mocked(s.ia.chamar).mockImplementation(async (f: string) =>
+      f === 'avaliar' ? { nota: 90, resumo: '', achados: [] } : { ligacoes: [] },
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Calcular nota depois da adaptação' }))
+    await screen.findByLabelText('Nota depois')
+    await userEvent.click(within(segunda).getByRole('button', { name: 'Recusar' }))
+    expect(screen.queryByLabelText('Nota depois')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Recalcular nota depois da adaptação' })).toBeEnabled()
+  })
+
+  it('nota depois já salva aparece ao abrir, com o veredito', async () => {
+    const salva: Adaptacao = {
+      idVersao: 'ver1',
+      notaDepois: 78,
+      sugestoes: [
+        { id: 's0', alvo: { tipo: 'resumo' }, secao: 'resumo', antes: cv.resumo, depois: 'Engenheira de dados com Python.', motivo: '', ganho: 0, estado: 'aceita', faltando: [] },
+      ],
+    }
+    render(<Adaptar idVaga="v1" {...servicos(salva)} />)
+    expect(await screen.findByLabelText('Nota depois')).toHaveTextContent('78')
+    expect(screen.getByLabelText('Vale a pena se candidatar?')).toHaveTextContent('Vale a pena se candidatar')
   })
 
   it('editar grava o texto da pessoa', async () => {

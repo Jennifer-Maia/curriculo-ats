@@ -3,7 +3,12 @@ import type { SecaoSugestao, Sugestao } from '../dominio/adaptar'
 import type { Cv } from '../dominio/tipos'
 
 /** Versão do CV adaptada para uma vaga, com as sugestões e o que a pessoa decidiu em cada uma. */
-export type Adaptacao = { idVersao: string; sugestoes: Sugestao[] }
+export type Adaptacao = {
+  idVersao: string
+  sugestoes: Sugestao[]
+  /** Nota da análise completa do CV adaptado (spec 0014); null se ainda não calculada ou se mudou algo depois. */
+  notaDepois?: number | null
+}
 
 export interface RepositorioAdaptacoes {
   /** A adaptação mais recente da vaga, se houver. */
@@ -12,6 +17,8 @@ export interface RepositorioAdaptacoes {
   criar(idVaga: string, sugestoes: Sugestao[], cvAdaptado: Cv, nota: number): Promise<Adaptacao>
   /** Grava a sugestão (texto, decisão, o que falta) e o CV adaptado resultante. */
   atualizar(idVersao: string, sugestao: Sugestao, cvAdaptado: Cv, nota: number): Promise<void>
+  /** Grava a nota da análise completa do CV adaptado. */
+  salvarNotaDepois(idVersao: string, nota: number): Promise<void>
 }
 
 type LinhaSugestao = {
@@ -45,7 +52,7 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
     async carregar(idVaga) {
       const versao = await supabase
         .from('cv_versoes')
-        .select('id')
+        .select('id, nota_completa')
         .eq('vaga_id', idVaga)
         .order('criado_em', { ascending: false })
         .limit(1)
@@ -58,7 +65,11 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
         .eq('versao_id', versao.data.id)
         .order('ordem')
       if (error) throw error
-      return { idVersao: versao.data.id, sugestoes: (data as LinhaSugestao[]).map(paraSugestao) }
+      return {
+        idVersao: versao.data.id,
+        sugestoes: (data as LinhaSugestao[]).map(paraSugestao),
+        notaDepois: (versao.data.nota_completa as number | null) ?? null,
+      }
     },
     async criar(idVaga, sugestoes, cvAdaptado, nota) {
       const versao = await supabase
@@ -87,16 +98,21 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
         .select('id, secao, alvo, antes, depois, motivo, ganho, estado, faltando, editado, ordem')
       if (error) throw error
       const linhas = ((data ?? []) as (LinhaSugestao & { ordem: number })[]).sort((a, b) => a.ordem - b.ordem)
-      return { idVersao: versao.data.id, sugestoes: linhas.map(paraSugestao) }
+      return { idVersao: versao.data.id, sugestoes: linhas.map(paraSugestao), notaDepois: null }
     },
     async atualizar(idVersao, s, cvAdaptado, nota) {
       if (!s.id) throw new Error('Sugestão sem id')
       const [sug, versao] = await Promise.all([
         supabase.from('sugestoes').update({ estado: s.estado, editado: s.editado ?? null, depois: s.depois, faltando: s.faltando }).eq('id', s.id),
-        supabase.from('cv_versoes').update({ conteudo: cvAdaptado, nota_ats: nota }).eq('id', idVersao),
+        // O texto mudou: a nota depois (de outro texto) deixa de valer.
+        supabase.from('cv_versoes').update({ conteudo: cvAdaptado, nota_ats: nota, nota_completa: null }).eq('id', idVersao),
       ])
       if (sug.error) throw sug.error
       if (versao.error) throw versao.error
+    },
+    async salvarNotaDepois(idVersao, nota) {
+      const { error } = await supabase.from('cv_versoes').update({ nota_completa: nota }).eq('id', idVersao)
+      if (error) throw error
     },
   }
 }

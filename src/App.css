@@ -190,3 +190,17 @@ fieldset.campo legend { font-size: 0.9rem; }
 .opcao-escolhida { border-color: var(--primaria); background: color-mix(in srgb, var(--primaria) 12%, transparent); }
 .botao-link { font: inherit; background: none; border: 0; padding: 0; color: var(--primaria); text-decoration: underline; cursor: pointer; }
 .fatos ul { padding-left: 1.1rem; }
+
+/* Spec 0014: nota antes → depois e "vale a pena se candidatar?" */
+.antes-depois { display: flex; align-items: center; gap: 1.25rem; }
+.antes-depois .seta { font-size: 1.5rem; color: var(--texto-suave); }
+.rotulo-nota { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-suave); }
+.nota-pendente { color: var(--texto-suave); }
+.veredito { border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0.75rem 0; border-left: 4px solid; }
+.veredito p { margin: 0; }
+.veredito-titulo { font-weight: 700; }
+.veredito-texto { font-size: 0.9rem; }
+.veredito-forte { border-color: #15803d; background: color-mix(in srgb, #15803d 10%, transparent); }
+.veredito-vale { border-color: #16a34a; background: color-mix(in srgb, #16a34a 8%, transparent); }
+.veredito-talvez { border-color: #d97706; background: color-mix(in srgb, #d97706 10%, transparent); }
+.veredito-baixa { border-color: #b91c1c; background: color-mix(in srgb, #b91c1c 8%, transparent); }

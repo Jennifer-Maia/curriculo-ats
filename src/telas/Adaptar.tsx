@@ -20,6 +20,7 @@ import {
 import { foiEnviada } from '../dominio/organizar'
 import CartaoSugestao from './CartaoSugestao'
 import DialogoConfirmar from './DialogoConfirmar'
+import CartaoVeredito from './CartaoVeredito'
 import {
   aplicarAjuste,
   aplicarRespostas,
@@ -80,9 +81,11 @@ export default function Adaptar(props: Props) {
   /** Sugestão com a caixa de perguntas aberta e respostas já dadas nesta tela. */
   const [perguntando, setPerguntando] = useState<Sugestao | null>(null)
   const [respostas, setRespostas] = useState<Respostas>({})
-  /** Nota completa (regras + IA) do CV adaptado, depois de "Reanalisar o CV adaptado". */
-  const [reanalise, setReanalise] = useState<number | null>(null)
-  const [reanalisando, setReanalisando] = useState(false)
+  /** "Calcular nota depois" (spec 0014): em andamento, e se já calculou alguma vez nesta tela. */
+  const [calculando, setCalculando] = useState(false)
+  const [jaCalculou, setJaCalculou] = useState(false)
+  /** Obrigatórios em falta na última análise do CV adaptado (para o veredito). */
+  const [faltasDepois, setFaltasDepois] = useState<number | null>(null)
 
   useEffect(() => {
     let ativo = true
@@ -170,9 +173,10 @@ export default function Adaptar(props: Props) {
   async function mudar(nova: Sugestao) {
     if (!dados?.adaptacao || !dados.cv || !dados.vaga) return
     const sugestoes = dados.adaptacao.sugestoes.map((s) => (s.id === nova.id ? nova : s))
-    const adaptacao = { ...dados.adaptacao, sugestoes }
+    // O texto mudou: a nota depois (de outro texto) deixa de valer.
+    const adaptacao = { ...dados.adaptacao, sugestoes, notaDepois: null }
     setDados({ ...dados, adaptacao })
-    setReanalise(null)
+    setFaltasDepois(null)
     const cvAdaptado = aplicarSugestoes(dados.cv, sugestoes)
     const nota = montarAnalise({
       cv: cvAdaptado,
@@ -218,18 +222,24 @@ export default function Adaptar(props: Props) {
     }
   }
 
-  /** Análise completa (com IA) do CV adaptado. Não substitui a análise do CV base. */
-  async function reanalisar() {
-    if (!dados?.vaga || !notas) return
+  /** "Calcular nota depois": análise completa (com IA) do CV adaptado. Não substitui a análise do CV base. */
+  async function calcularNotaDepois() {
+    if (!dados?.vaga || !dados.adaptacao || !notas) return
     setErro(null)
-    setReanalisando(true)
+    setCalculando(true)
     try {
       const { evidencias, avaliacao } = await analisarCvParaVaga(ia, dados.vaga, notas.adaptado)
-      setReanalise(montarAnalise({ cv: notas.adaptado, vaga: dados.vaga, evidencias, ia: avaliacao, hoje: mesAtual() }).notaFinal)
+      const nota = montarAnalise({ cv: notas.adaptado, vaga: dados.vaga, evidencias, ia: avaliacao, hoje: mesAtual() }).notaFinal
+      setDados((d) => (d?.adaptacao ? { ...d, adaptacao: { ...d.adaptacao, notaDepois: nota } } : d))
+      setFaltasDepois(evidencias.filter((e) => e.obrigatorio && e.status === 'falta').length)
+      setJaCalculou(true)
+      await repoAdaptacoes
+        .salvarNotaDepois(dados.adaptacao.idVersao, nota)
+        .catch(() => setErro('Calculei a nota, mas não deu para salvar. Confira a conexão.'))
     } catch (e) {
-      setErro(e instanceof ErroIA ? e.message : 'Não deu para reanalisar agora. Tente de novo.')
+      setErro(e instanceof ErroIA ? e.message : 'Não deu para calcular a nota agora. Tente de novo.')
     } finally {
-      setReanalisando(false)
+      setCalculando(false)
     }
   }
 
@@ -278,6 +288,10 @@ export default function Adaptar(props: Props) {
 
   const { vaga, cv, evidencias, avaliacao, adaptacao, candidatura } = dados
   const analisada = evidencias.length > 0 || avaliacao !== null
+  const notaDepois = adaptacao?.notaDepois ?? null
+  const temMudanca = adaptacao?.sugestoes.some((s) => s.estado === 'aceita' || s.estado === 'editada') ?? false
+  const obrigatorios = evidencias.filter((e) => e.obrigatorio)
+  const faltasBase = obrigatorios.filter((e) => e.status === 'falta').length
 
   return (
     <main className="pagina">
@@ -305,22 +319,61 @@ export default function Adaptar(props: Props) {
         <>
           {notas && adaptacao && (
             <section className="cartao-nota" aria-label="Nota da versão adaptada">
-              <p className="nota-grande">
-                {notas.antes} → {notas.agora}
-                <small>/100</small>
-              </p>
-              <p className="decomposicao">Nota ATS do CV base → com as mudanças aceitas (estimativa)</p>
-              {notas.agora === notas.antes && <p className="dica">Aceite sugestões para ver a nota subir.</p>}
-              <p className="dica">
-                Os pontos de cada sugestão já estão nessa conta. Requisitos contam pela sua experiência real, e a
-                avaliação da IA (40% da nota) só muda ao reanalisar o CV adaptado.
-              </p>
-              {reanalise !== null && (
-                <p className="sucesso">Nota completa do CV adaptado: {reanalise}/100 (regras + nova avaliação da IA)</p>
+              <div className="antes-depois">
+                <div>
+                  <p className="rotulo-nota">Antes</p>
+                  <p className="nota-grande" aria-label="Nota antes">
+                    {notas.antes}
+                    <small>/100</small>
+                  </p>
+                </div>
+                <span className="seta" aria-hidden="true">
+                  →
+                </span>
+                <div>
+                  <p className="rotulo-nota">Depois</p>
+                  {notaDepois !== null ? (
+                    <p className="nota-grande" aria-label="Nota depois">
+                      {notaDepois}
+                      <small>/100</small>
+                    </p>
+                  ) : (
+                    <p className="nota-grande nota-pendente">?</p>
+                  )}
+                </div>
+              </div>
+              {notaDepois !== null ? (
+                <p className="decomposicao">
+                  {notaDepois - notas.antes >= 0 ? '+' : ''}
+                  {notaDepois - notas.antes} pontos com a adaptação (análise completa: regras + IA)
+                </p>
+              ) : (
+                <>
+                  <p className="dica">
+                    {temMudanca
+                      ? 'Calcule para ver a nota real do CV adaptado (análise completa, como a da vaga).'
+                      : 'Aceite ou edite sugestões e depois calcule a nota.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="botao-principal"
+                    onClick={calcularNotaDepois}
+                    disabled={calculando || !temMudanca}
+                  >
+                    {calculando
+                      ? 'Calculando… (até 1 min)'
+                      : jaCalculou
+                        ? 'Recalcular nota depois da adaptação'
+                        : 'Calcular nota depois da adaptação'}
+                  </button>
+                </>
               )}
-              <button type="button" className="botao-secundario" onClick={reanalisar} disabled={reanalisando}>
-                {reanalisando ? 'Reanalisando… (até 1 min)' : 'Reanalisar o CV adaptado'}
-              </button>
+              <CartaoVeredito
+                nota={notaDepois ?? notas.antes}
+                obrigatoriosEmFalta={notaDepois !== null ? (faltasDepois ?? faltasBase) : faltasBase}
+                totalObrigatorios={obrigatorios.length}
+              />
+              <p className="dica">Estimativa rápida, sem IA, com as mudanças aceitas: {notas.agora}/100</p>
               <p className="progresso">
                 {progressoPorSecao(adaptacao.sugestoes).map((p) => (
                   <span key={p.secao} className="selo">
