@@ -46,7 +46,7 @@ export function clienteIASupabase(funcoes: FuncoesSupabase): ClienteIA {
   }
 }
 
-/** Vaga trazida pelo link (função "buscar-vaga", spec 0003). */
+/** Vaga trazida pelo link (função "buscar-vaga", specs 0003 e 0013). */
 export type VagaBuscada = { cargo: string; empresa: string; texto: string; link: string }
 
 export interface BuscadorVaga {
@@ -64,12 +64,11 @@ export function buscadorVagaSupabase(funcoes: FuncoesSupabase): BuscadorVaga {
   }
 }
 
-/** Link que a função "buscar-vaga" aceita (LinkedIn ou o encurtador lnkd.in). */
-export function ehLinkLinkedIn(link: string): boolean {
+/** Parece um link de página pública que a função "buscar-vaga" pode abrir (qualquer site, spec 0013). */
+export function ehLinkDeVaga(link: string): boolean {
   try {
     const { hostname, protocol } = new URL(link.trim())
-    if (protocol !== 'https:' && protocol !== 'http:') return false
-    return hostname === 'linkedin.com' || hostname.endsWith('.linkedin.com') || hostname === 'lnkd.in'
+    return (protocol === 'https:' || protocol === 'http:') && hostname.includes('.')
   } catch {
     return false
   }

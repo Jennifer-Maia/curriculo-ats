@@ -1,7 +1,7 @@
 /**
  * "Compartilhar" do Android (ticket 9). O manifest (vite.config.ts, share_target) manda o Android abrir
  * "/?title=…&text=…&url=…". Aqui viramos isso em texto + link para a tela Nova vaga.
- * Se veio só o link, a tela Nova vaga busca a descrição pela função "buscar-vaga" (só LinkedIn, spec 0003)
+ * Se veio só o link, a tela Nova vaga busca a descrição pela função "buscar-vaga" (qualquer site, specs 0003 e 0013)
  * ou pede para colar.
  */
 

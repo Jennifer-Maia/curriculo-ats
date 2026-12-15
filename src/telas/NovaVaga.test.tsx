@@ -127,12 +127,27 @@ describe('Nova vaga', () => {
       expect(ia.chamar).not.toHaveBeenCalled()
     })
 
-    it('link de outro site não dispara a busca sozinho', () => {
+    it('link de qualquer site também busca sozinho', async () => {
       const { ia, repo } = servicos()
-      const buscador: BuscadorVaga = { buscar: vi.fn() }
-      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial="https://www.gupy.io/v/1" />)
-      expect(buscador.buscar).not.toHaveBeenCalled()
-      expect(screen.getByText(/só o link/)).toBeInTheDocument()
+      const outro = 'https://empresa.vagas.solides.com.br/vaga/967052'
+      const buscador: BuscadorVaga = { buscar: vi.fn().mockResolvedValue({ ...buscada, link: outro }) }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial={outro} />)
+      expect(await screen.findByLabelText('Cargo')).toHaveValue('Analista de Dados Pleno')
+      expect(buscador.buscar).toHaveBeenCalledWith(outro)
+    })
+
+    it('o cargo que veio da página tem prioridade sobre o que a IA leu', async () => {
+      const { ia, repo } = servicos()
+      const buscador: BuscadorVaga = { buscar: vi.fn().mockResolvedValue({ ...buscada, cargo: 'Engenheira de Dados Sênior' }) }
+      render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} linkInicial={linkLinkedIn} />)
+      expect(await screen.findByLabelText('Cargo')).toHaveValue('Engenheira de Dados Sênior')
+    })
+
+    it('texto que não é link não ativa "Buscar pelo link"', async () => {
+      const { ia, repo } = servicos()
+      render(<NovaVaga ia={ia} repo={repo} buscador={{ buscar: vi.fn() }} aoSalvar={vi.fn()} />)
+      await userEvent.type(screen.getByLabelText('Link da vaga (opcional)'), 'vaga de dados')
+      expect(screen.getByRole('button', { name: 'Buscar pelo link' })).toBeDisabled()
     })
 
     it('link colado à mão: botão "Buscar pelo link" busca e lê', async () => {
@@ -141,10 +156,11 @@ describe('Nova vaga', () => {
       render(<NovaVaga ia={ia} repo={repo} buscador={buscador} aoSalvar={vi.fn()} />)
       const botao = screen.getByRole('button', { name: 'Buscar pelo link' })
       expect(botao).toBeDisabled()
-      await userEvent.type(screen.getByLabelText('Link da vaga (opcional)'), linkLinkedIn)
+      const gupy = 'https://empresa.gupy.io/jobs/123'
+      await userEvent.type(screen.getByLabelText('Link da vaga (opcional)'), gupy)
       await userEvent.click(botao)
       expect(await screen.findByLabelText('Cargo')).toHaveValue('Analista de Dados Pleno')
-      expect(buscador.buscar).toHaveBeenCalledWith(linkLinkedIn)
+      expect(buscador.buscar).toHaveBeenCalledWith(gupy)
     })
   })
 })

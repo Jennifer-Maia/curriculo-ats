@@ -1,6 +1,6 @@
 /**
- * Busca a descrição de uma vaga do LinkedIn pelo link (spec 0003). Sem IA.
- * Só aceita links do LinkedIn, para a função não virar um "abridor de qualquer endereço".
+ * Busca a descrição de uma vaga pelo link (spec 0003: LinkedIn; spec 0013: qualquer site público). Sem IA.
+ * Só abre endereços públicos (ver `enderecoPermitido`), para a função não acessar a rede interna.
  */
 
 export type Baixado = { status: number; url: string; html: string }
@@ -20,9 +20,9 @@ const MENSAGENS: Record<CodigoErro, string> = {
   sem_login: 'Entre com sua conta para buscar a vaga.',
   metodo: 'Use POST.',
   entrada_invalida: 'Mande o link da vaga.',
-  nao_suportado: 'Por enquanto só dá para buscar vagas do LinkedIn pelo link. Cole o texto da vaga.',
+  nao_suportado: 'Esse link não parece ser de uma vaga pública. Confira o endereço ou cole o texto da vaga.',
   nao_encontrou:
-    'Não deu para buscar essa vaga no LinkedIn agora. Abra a vaga, copie a descrição e cole no "Texto da vaga".',
+    'Não deu para ler a vaga nesse link (alguns sites bloqueiam ou pedem login). Abra a vaga, copie a descrição e cole no "Texto da vaga".',
 }
 
 const CORS = {
@@ -34,6 +34,9 @@ const CORS = {
 /** Mesmo limite da entrada de `extrair-vaga`. */
 const MAXIMO_TEXTO = 40_000
 const MINIMO_DESCRICAO = 50
+/** Página "genérica" com menos texto que isso é casca de site que só monta no navegador, ou tela de login. */
+const MINIMO_GENERICO = 200
+const MAXIMO_REDIRECIONAMENTOS = 5
 
 function lerUrl(link: string): URL | null {
   try {
@@ -41,6 +44,43 @@ function lerUrl(link: string): URL | null {
     return u.protocol === 'https:' || u.protocol === 'http:' ? u : null
   } catch {
     return null
+  }
+}
+
+/**
+ * Endereço que a função pode abrir: http(s), porta padrão, sem usuário/senha, com nome público
+ * (nada de IP escrito direto, localhost, nome sem ponto, .local/.internal).
+ */
+export function enderecoPermitido(link: string): boolean {
+  const u = lerUrl(link)
+  if (!u || u.username || u.password || u.port) return false
+  const host = u.hostname.toLowerCase().replace(/\.$/, '')
+  if (!host.includes('.') || host.startsWith('[')) return false
+  if (/^[\d.]+$/.test(host)) return false // IPv4 (o URL já normaliza 2130706433, 0x7f000001…)
+  return !/(^|\.)(localhost|local|internal|localdomain|home\.arpa)$/.test(host)
+}
+
+/**
+ * GET que segue redirecionamentos um a um, checando cada endereço com `enderecoPermitido`.
+ * `requisitar` deve fazer o pedido SEM seguir redirecionamentos (redirect: 'manual').
+ */
+export async function baixarSeguro(
+  requisitar: (url: string) => Promise<Response>,
+  url: string,
+  maximoBytes: number,
+): Promise<Baixado> {
+  let atual = url
+  for (let saltos = 0; ; saltos++) {
+    if (!enderecoPermitido(atual)) throw new Error('endereco_bloqueado')
+    const r = await requisitar(atual)
+    const destino = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null
+    if (destino) {
+      await r.body?.cancel()
+      if (saltos >= MAXIMO_REDIRECIONAMENTOS) throw new Error('muitos redirecionamentos')
+      atual = new URL(destino, atual).href
+      continue
+    }
+    return { status: r.status, url: atual, html: (await r.text()).slice(0, maximoBytes) }
   }
 }
 
@@ -101,7 +141,8 @@ function vagaDoJsonLd(html: string): VagaDaPagina | null {
     }
     const candidatos: JsonLd[] = (Array.isArray(dados) ? dados : [dados, ...((dados as JsonLd)?.['@graph'] as JsonLd[] ?? [])])
       .filter((x): x is JsonLd => typeof x === 'object' && x !== null)
-    const vaga = candidatos.find((x) => x['@type'] === 'JobPosting')
+    const ehVaga = (t: unknown) => t === 'JobPosting' || (Array.isArray(t) && t.includes('JobPosting'))
+    const vaga = candidatos.find((x) => ehVaga(x['@type']))
     if (!vaga || typeof vaga.description !== 'string') continue
     const empresa = (vaga.hiringOrganization as { name?: unknown } | undefined)?.name
     return {
@@ -149,6 +190,41 @@ export function lerPaginaVaga(html: string): VagaDaPagina | null {
   }
 }
 
+/** Conteúdo de uma <meta property|name="…" content="…"> (em qualquer ordem dos atributos). */
+function meta(html: string, nome: string): string {
+  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!new RegExp(`(property|name)=["']${nome}["']`, 'i').test(tag)) continue
+    const conteudo = /content=["']([^"']*)["']/i.exec(tag)?.[1]
+    if (conteudo) return decodificar(conteudo).trim()
+  }
+  return ''
+}
+
+const SEM_CONTEUDO = /<(script|style|noscript|svg|template|iframe|nav|footer|aside|form|button|select)\b[\s\S]*?<\/\1>/gi
+
+/**
+ * Vaga de um site qualquer: JSON-LD `JobPosting` se houver; senão, o texto principal da página
+ * (<main>, <article> ou <body>, sem menu/rodapé) e o cargo do <h1>, og:title ou <title>.
+ */
+export function lerPaginaGenerica(html: string): VagaDaPagina | null {
+  const doJson = vagaDoJsonLd(html)
+  if (doJson && doJson.descricao.length >= MINIMO_DESCRICAO) return doJson
+
+  const semCodigo = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
+  const dentro = (tag: string) => new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*)</${tag}>`, 'i').exec(semCodigo)?.[1]
+  const principal = dentro('main') ?? dentro('article')
+  const regiao = principal ?? (dentro('body') ?? semCodigo).replace(/<header\b[\s\S]*?<\/header>/gi, '')
+  const descricao = htmlParaTexto(regiao.replace(SEM_CONTEUDO, ''))
+  if (descricao.length < MINIMO_GENERICO) return null
+
+  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(regiao)?.[1]
+  const titulo = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(semCodigo)?.[1]
+  const cargo = [h1 && htmlParaTexto(h1), meta(semCodigo, 'og:title'), titulo && htmlParaTexto(titulo)]
+    .map((x) => (x ?? '').replace(/\s+/g, ' ').trim())
+    .find(Boolean) ?? ''
+  return { cargo, empresa: '', descricao }
+}
+
 function responder(status: number, corpo: unknown): Response {
   return new Response(JSON.stringify(corpo), {
     status,
@@ -181,6 +257,22 @@ async function buscarPagina(deps: DependenciasBuscarVaga, id: string): Promise<V
   return null
 }
 
+async function buscarPaginaGenerica(deps: DependenciasBuscarVaga, endereco: string): Promise<VagaDaPagina | null> {
+  try {
+    const r = await deps.baixar(endereco)
+    if (r.status !== 200) {
+      console.error(JSON.stringify({ buscarVaga: new URL(endereco).hostname, status: r.status }))
+      return null
+    }
+    const vaga = lerPaginaGenerica(r.html)
+    if (!vaga) console.error(JSON.stringify({ buscarVaga: new URL(endereco).hostname, semDescricao: true }))
+    return vaga
+  } catch (e) {
+    console.error(JSON.stringify({ buscarVaga: new URL(endereco).hostname, erro: String(e) }))
+    return null
+  }
+}
+
 export function criarHandlerBuscarVaga(deps: DependenciasBuscarVaga) {
   return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
@@ -198,18 +290,24 @@ export function criarHandlerBuscarVaga(deps: DependenciasBuscarVaga) {
     if (typeof link !== 'string' || link.length > 2_000) return erro(400, 'entrada_invalida')
 
     const u = lerUrl(link)
-    if (!u || !(ehLinkedIn(u) || ehLinkCurto(u))) return erro(400, 'nao_suportado')
+    if (!u || !enderecoPermitido(link)) return erro(400, 'nao_suportado')
 
-    let id = idVagaLinkedIn(link)
-    if (!id && ehLinkCurto(u)) {
-      // Link curto: segue o redirecionamento só para descobrir o endereço final.
-      const final = await deps.baixar(u.toString()).catch(() => null)
-      id = final ? idVagaLinkedIn(final.url) : null
-      if (!final) return erro(502, 'nao_encontrou')
+    let vaga: VagaDaPagina | null
+    let linkFinal = u.toString()
+    if (ehLinkedIn(u) || ehLinkCurto(u)) {
+      let id = idVagaLinkedIn(link)
+      if (!id && ehLinkCurto(u)) {
+        // Link curto: segue o redirecionamento só para descobrir o endereço final.
+        const final = await deps.baixar(u.toString()).catch(() => null)
+        if (!final) return erro(502, 'nao_encontrou')
+        id = idVagaLinkedIn(final.url)
+      }
+      if (!id) return erro(400, 'nao_suportado')
+      vaga = await buscarPagina(deps, id)
+      linkFinal = `https://www.linkedin.com/jobs/view/${id}/`
+    } else {
+      vaga = await buscarPaginaGenerica(deps, linkFinal)
     }
-    if (!id) return erro(400, 'nao_suportado')
-
-    const vaga = await buscarPagina(deps, id)
     if (!vaga) return erro(502, 'nao_encontrou')
 
     const texto = [vaga.cargo, vaga.empresa].filter(Boolean).join('\n') + `\n\n${vaga.descricao}`
@@ -218,7 +316,7 @@ export function criarHandlerBuscarVaga(deps: DependenciasBuscarVaga) {
         cargo: vaga.cargo,
         empresa: vaga.empresa,
         texto: texto.trim().slice(0, MAXIMO_TEXTO),
-        link: `https://www.linkedin.com/jobs/view/${id}/`,
+        link: linkFinal,
       },
     })
   }
