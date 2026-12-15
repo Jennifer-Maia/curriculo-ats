@@ -33,10 +33,19 @@ describe('ação sugerir', () => {
   })
 
   it('pedido numera bullets, lista as faltas e proíbe inventar', () => {
-    const p = sugerir.montar(entrada)
+    const p = sugerir.montar(sugerir.entrada.parse(entrada))
     expect(p.mensagem).toContain('[exp 0, bullet 0] Cargas com Python')
     expect(p.mensagem).toContain('dbt')
     expect(p.sistema).toMatch(/nunca/i)
     expect(p.sistema).toMatch(/especialista/i) // nível honesto (spec 0012)
+  })
+
+  it('fatos confirmados pela pessoa (spec 0015): opcionais, e entram no pedido', () => {
+    expect(sugerir.entrada.safeParse(entrada).success).toBe(true)
+    const comFatos = { ...entrada, fatos: [{ assunto: 'Airflow', nivel: 'pouco' as const, resposta: 'curso online', experiencia: -1 }] }
+    expect(sugerir.entrada.safeParse(comFatos).success).toBe(true)
+    const p = sugerir.montar(sugerir.entrada.parse(comFatos))
+    expect(p.mensagem).toContain('Airflow (sei um pouco): curso online')
+    expect(p.sistema).toMatch(/fatos confirmados/i)
   })
 })

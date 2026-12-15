@@ -178,6 +178,19 @@ fieldset.campo legend { font-size: 0.9rem; }
 .dialogo label { display: flex; align-items: center; gap: 0.35rem; min-height: 2.5rem; }
 .dialogo fieldset > input { flex: 1 1 100%; padding: 0.6rem; font: inherit; }
 
+/* Spec 0015: perguntas desta vaga */
+.perguntas-vaga { display: flex; flex-direction: column; gap: 0.75rem; }
+.perguntas-vaga h2 { margin: 0; }
+.cartao-pergunta { border: 1px solid color-mix(in srgb, var(--texto-suave) 30%, transparent); border-radius: 0.75rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.progresso-pergunta { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--texto-suave); }
+.texto-pergunta { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.opcoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.opcao { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.8rem; border: 1px solid color-mix(in srgb, var(--texto-suave) 40%, transparent); border-radius: 999px; cursor: pointer; }
+.opcao input { margin: 0; }
+.opcao-escolhida { border-color: var(--primaria); background: color-mix(in srgb, var(--primaria) 12%, transparent); }
+.botao-link { font: inherit; background: none; border: 0; padding: 0; color: var(--primaria); text-decoration: underline; cursor: pointer; }
+.fatos ul { padding-left: 1.1rem; }
+
 /* Spec 0014: nota antes → depois e "vale a pena se candidatar?" */
 .antes-depois { display: flex; align-items: center; gap: 1.25rem; }
 .antes-depois .seta { font-size: 1.5rem; color: var(--texto-suave); }

@@ -5,6 +5,9 @@ import { dataBR, ROTULO_STATUS, type Candidatura } from '../dominio/candidaturas
 import type { RepositorioAvaliacoes } from '../dados/avaliacoes'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioEvidencias } from '../dados/evidencias'
+import type { RepositorioFatos } from '../dados/fatos'
+import { faltasSemFatos, fatosParaIA, textoDosFatos, type Fato } from '../dominio/fatos'
+import PerguntasVaga from './PerguntasVaga'
 import type { RepositorioVagas, VagaSalva } from '../dados/vagas'
 import {
   aplicarSugestoes,
@@ -43,6 +46,8 @@ type Props = {
   repoAvaliacoes: RepositorioAvaliacoes
   repoAdaptacoes: RepositorioAdaptacoes
   repoCandidaturas: RepositorioCandidaturas
+  /** Fatos da pessoa (spec 0015). */
+  repoFatos: RepositorioFatos
   /** Gera e baixa o PDF (nos testes, uma versão falsa). */
   exportarPdf?: (cv: Cv, nomeArquivo: string) => Promise<void>
   aoVoltar?: () => void
@@ -56,12 +61,17 @@ type Dados = {
   avaliacao: AvaliacaoIA | null
   adaptacao: Adaptacao | null
   candidatura: Candidatura | null
+  fatos: Fato[]
 }
 
 const mesAtual = () => new Date().toISOString().slice(0, 7)
 
+/** Texto importado do CV + o que a pessoa confirmou nas perguntas: fontes de fatos do "nunca inventar". */
+const fonteDeFatos = (d: Dados) => [d.textoOriginal, textoDosFatos(d.fatos)].filter(Boolean).join('\n')
+
 export default function Adaptar(props: Props) {
-  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, aoVoltar } = props
+  const { idVaga, ia, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, repoFatos, aoVoltar } =
+    props
   const exportarPdf = props.exportarPdf ?? baixarPdfCv
   const [dados, setDados] = useState<Dados | null>(null)
   const [gerando, setGerando] = useState(false)
@@ -86,8 +96,10 @@ export default function Adaptar(props: Props) {
       repoAvaliacoes.carregar(idVaga),
       repoAdaptacoes.carregar(idVaga),
       repoCandidaturas.daVaga(idVaga),
+      // Sem a tabela de fatos (ou fora do ar), o resto da tela continua funcionando.
+      repoFatos.listar().catch(() => [] as Fato[]),
     ])
-      .then(([vaga, salvo, evidencias, avaliacao, adaptacao, candidatura]) => {
+      .then(([vaga, salvo, evidencias, avaliacao, adaptacao, candidatura, fatos]) => {
         if (ativo)
           setDados({
             vaga,
@@ -97,13 +109,14 @@ export default function Adaptar(props: Props) {
             avaliacao,
             adaptacao,
             candidatura,
+            fatos,
           })
       })
       .catch(() => ativo && setErro('Não deu para abrir. Confira sua conexão e tente de novo.'))
     return () => {
       ativo = false
     }
-  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas])
+  }, [idVaga, repoVagas, repoCv, repoEvidencias, repoAvaliacoes, repoAdaptacoes, repoCandidaturas, repoFatos])
 
   const notas = useMemo(() => {
     if (!dados?.vaga || !dados.cv) return null
@@ -125,7 +138,7 @@ export default function Adaptar(props: Props) {
 
   async function gerar() {
     if (!dados?.vaga || !dados.cv) return
-    const { vaga, cv, evidencias } = dados
+    const { vaga, cv, evidencias, fatos } = dados
     setErro(null)
     setGerando(true)
     try {
@@ -135,9 +148,14 @@ export default function Adaptar(props: Props) {
         comprovados: evidencias
           .filter((e) => e.status !== 'falta')
           .map((e) => ({ requisito: e.requisito, trechos: e.trechos.map((t) => t.trecho) })),
-        faltas: evidencias.filter((e) => e.status === 'falta').map((e) => e.requisito),
+        faltas: faltasSemFatos(
+          evidencias.filter((e) => e.status === 'falta').map((e) => e.requisito),
+          fatos,
+        ),
+        fatos: fatosParaIA(fatos),
       })
-      const preparadas = prepararSugestoes(cv, dados.textoOriginal, sugestoes.map(daIA))
+      // O que a pessoa confirmou nas perguntas também conta como fonte de fatos ("nunca inventar").
+      const preparadas = prepararSugestoes(cv, fonteDeFatos(dados), sugestoes.map(daIA))
       if (preparadas.length === 0) {
         setErro('A IA não trouxe nenhuma mudança útil desta vez. Tente gerar de novo.')
         return
@@ -180,7 +198,7 @@ export default function Adaptar(props: Props) {
     if (!dados?.cv) return 'Não deu para refazer agora. Tente de novo.'
     try {
       const { depois } = await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeAjuste(dados.cv, s, pedido))
-      await mudar(aplicarAjuste(dados.cv, dados.textoOriginal, s, respostas, depois))
+      await mudar(aplicarAjuste(dados.cv, fonteDeFatos(dados), s, respostas, depois))
       return null
     } catch (e) {
       return e instanceof ErroIA ? e.message : 'Não deu para refazer agora. Tente de novo.'
@@ -195,7 +213,7 @@ export default function Adaptar(props: Props) {
           ? reescreverHabilidades(s, r)
           : (await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeReescrita(dados.cv, s, r, comentario)))
               .depois
-      const nova = aplicarRespostas(dados.cv, dados.textoOriginal, s, r, novo)
+      const nova = aplicarRespostas(dados.cv, fonteDeFatos(dados), s, r, novo)
       setRespostas((antes) => ({ ...antes, ...r }))
       await mudar(nova)
       return null
@@ -365,6 +383,17 @@ export default function Adaptar(props: Props) {
               </p>
             </section>
           )}
+
+          <PerguntasVaga
+            ia={ia}
+            idVaga={idVaga}
+            cv={cv}
+            vaga={vaga}
+            evidencias={evidencias}
+            fatos={dados.fatos}
+            repoFatos={repoFatos}
+            aoMudarFatos={(fatos) => setDados((d) => d && { ...d, fatos })}
+          />
 
           <button type="button" className="botao-principal" onClick={gerar} disabled={gerando}>
             {gerando ? 'Gerando… (até 1 min)' : adaptacao ? 'Gerar sugestões de novo' : 'Gerar sugestões'}
