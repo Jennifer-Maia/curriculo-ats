@@ -1,11 +1,88 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  baixarSeguro,
   criarHandlerBuscarVaga,
+  enderecoPermitido,
   htmlParaTexto,
   idVagaLinkedIn,
+  lerPaginaGenerica,
   lerPaginaVaga,
   type DependenciasBuscarVaga,
 } from './buscar-vaga.ts'
+
+describe('enderecoPermitido', () => {
+  it.each([
+    'https://www.linkedin.com/jobs/view/1',
+    'https://ancoraconsorcios.vagas.solides.com.br/vaga/967052',
+    'https://job-boards.greenhouse.io/stone/jobs/7997077003',
+    'http://www.vagas.com.br/vagas/v2846296/operador',
+    'https://exemplo.com:443/vaga',
+  ])('aceita %s', (link) => {
+    expect(enderecoPermitido(link)).toBe(true)
+  })
+
+  it.each([
+    'não é link',
+    'ftp://site.com/vaga',
+    'javascript:alert(1)',
+    'http://localhost/vaga',
+    'http://app.localhost/vaga',
+    'http://intranet/vaga',
+    'http://servidor.local/vaga',
+    'http://metadata.google.internal/computeMetadata',
+    'http://127.0.0.1/vaga',
+    'http://169.254.169.254/latest/meta-data',
+    'http://10.0.0.5/vaga',
+    'http://[::1]/vaga',
+    'http://2130706433/vaga',
+    'http://0x7f000001/vaga',
+    'https://site.com:8080/vaga',
+    'https://usuario:senha@site.com/vaga',
+  ])('recusa %s', (link) => {
+    expect(enderecoPermitido(link)).toBe(false)
+  })
+})
+
+describe('baixarSeguro', () => {
+  const html = '<html>ok</html>'
+
+  it('baixa e devolve status, endereço final e html (cortado no máximo)', async () => {
+    const requisitar = vi.fn().mockResolvedValue(new Response(html, { status: 200 }))
+    expect(await baixarSeguro(requisitar, 'https://site.com/vaga', 8)).toEqual({
+      status: 200,
+      url: 'https://site.com/vaga',
+      html: '<html>ok',
+    })
+    expect(requisitar).toHaveBeenCalledWith('https://site.com/vaga')
+  })
+
+  it('segue redirecionamentos (inclusive relativos) checando cada endereço', async () => {
+    const requisitar = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 301, headers: { Location: 'https://b.com/x' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: '/vaga/9' } }))
+      .mockResolvedValueOnce(new Response(html, { status: 200 }))
+    const r = await baixarSeguro(requisitar, 'https://a.com/', 1000)
+    expect(requisitar).toHaveBeenNthCalledWith(3, 'https://b.com/vaga/9')
+    expect(r.url).toBe('https://b.com/vaga/9')
+  })
+
+  it('recusa redirecionamento para endereço interno, sem acessar', async () => {
+    const requisitar = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } }))
+    await expect(baixarSeguro(requisitar, 'https://a.com/', 1000)).rejects.toThrow('endereco_bloqueado')
+    expect(requisitar).toHaveBeenCalledTimes(1)
+  })
+
+  it('recusa endereço inicial inseguro e para depois de 5 redirecionamentos', async () => {
+    const requisitar = vi.fn(async () => new Response(null, { status: 302, headers: { Location: 'https://a.com/' } }))
+    await expect(baixarSeguro(requisitar, 'http://localhost/', 1000)).rejects.toThrow('endereco_bloqueado')
+    expect(requisitar).not.toHaveBeenCalled()
+    await expect(baixarSeguro(requisitar, 'https://a.com/', 1000)).rejects.toThrow('redirecionamentos')
+    expect(requisitar).toHaveBeenCalledTimes(6)
+  })
+})
 
 describe('idVagaLinkedIn', () => {
   it.each([
@@ -80,6 +157,40 @@ describe('lerPaginaVaga', () => {
   })
 })
 
+describe('lerPaginaGenerica', () => {
+  it('usa o JSON-LD (JobPosting) quando houver, mesmo dentro de @graph', () => {
+    const html = `<script type="application/ld+json">{"@graph":[{"@type":"WebSite"},{"@type":"JobPosting","title":"Analista de FP&amp;A","description":"<p>${DESCRICAO_LONGA}</p>","hiringOrganization":{"name":"Âncora"}}]}</script>`
+    expect(lerPaginaGenerica(html)).toEqual({ cargo: 'Analista de FP&A', empresa: 'Âncora', descricao: DESCRICAO_LONGA })
+  })
+
+  it('sem JSON-LD: cargo do <h1> e descrição do texto principal, sem menu, cabeçalho e rodapé', () => {
+    const html = `<html><head><title>Job Application for Engenheira de Dados at Stone</title>
+      <meta property="og:title" content="Engenheira de Dados | SP"/></head>
+      <body><header><nav><a href="/">Início</a><a href="/vagas">Vagas</a></nav></header>
+      <main><h1 class="titulo">Engenheira de Dados</h1><p>${DESCRICAO_LONGA}</p>
+      <ul><li>SQL</li><li>Spark</li></ul><button>Candidatar-se</button><form><input name="nome"></form></main>
+      <footer>© 2026 Todos os direitos reservados</footer><script>var x = 1</script></body></html>`
+    expect(lerPaginaGenerica(html)).toEqual({
+      cargo: 'Engenheira de Dados',
+      empresa: '',
+      descricao: `Engenheira de Dados\n${DESCRICAO_LONGA}\n- SQL\n- Spark`,
+    })
+  })
+
+  it('sem <h1>: cargo do og:title; sem <main>: usa o <body>', () => {
+    const html = `<html><head><meta property="og:title" content="Vaga de Analista BI" /><title>Site</title></head>
+      <body><div><p>${DESCRICAO_LONGA}</p><p>${DESCRICAO_LONGA}</p></div></body></html>`
+    const vaga = lerPaginaGenerica(html)
+    expect(vaga?.cargo).toBe('Vaga de Analista BI')
+    expect(vaga?.descricao).toBe(`${DESCRICAO_LONGA}\n${DESCRICAO_LONGA}`)
+  })
+
+  it('página quase vazia (site que só monta no navegador ou pede login) → null', () => {
+    expect(lerPaginaGenerica('<html><head><title>Vaga</title></head><body><div id="root"></div></body></html>')).toBeNull()
+    expect(lerPaginaGenerica('<html><body><h1>Entre na sua conta</h1><p>Faça login para continuar.</p></body></html>')).toBeNull()
+  })
+})
+
 function deps(extra: Partial<DependenciasBuscarVaga> = {}): DependenciasBuscarVaga {
   return {
     autenticar: vi.fn().mockResolvedValue('u-1'),
@@ -114,12 +225,44 @@ describe('handler buscar-vaga', () => {
     expect(d.baixar).not.toHaveBeenCalled()
   })
 
-  it('link de outro site → 400 nao_suportado, sem baixar', async () => {
-    const d = deps()
-    const r = await json(await criarHandlerBuscarVaga(d)(pedido({ link: 'https://www.gupy.io/vagas/1' })))
-    expect(r.status).toBe(400)
-    expect(r.corpo).toEqual({ erro: 'nao_suportado', mensagem: expect.stringContaining('LinkedIn') })
-    expect(d.baixar).not.toHaveBeenCalled()
+  it('link inseguro ou inválido → 400 nao_suportado, sem baixar', async () => {
+    for (const link of ['http://169.254.169.254/latest', 'http://localhost:3000/', 'não é link']) {
+      const d = deps()
+      const r = await json(await criarHandlerBuscarVaga(d)(pedido({ link })))
+      expect(r.status).toBe(400)
+      expect(r.corpo.erro).toBe('nao_suportado')
+      expect(d.baixar).not.toHaveBeenCalled()
+    }
+  })
+
+  it('link de outro site: baixa a página e devolve cargo, empresa, texto e o link', async () => {
+    const link = 'https://empresa.vagas.solides.com.br/vaga/967052?applicationSource=x'
+    const baixar = vi.fn().mockResolvedValue({ status: 200, url: link, html: paginaJsonLd })
+    const r = await json(await criarHandlerBuscarVaga(deps({ baixar }))(pedido({ link: ` ${link} ` })))
+    expect(baixar).toHaveBeenCalledWith(link)
+    expect(r).toEqual({
+      status: 200,
+      corpo: {
+        resultado: {
+          cargo: 'Analista de Dados',
+          empresa: 'Empresa Y',
+          texto: `Analista de Dados\nEmpresa Y\n\n${DESCRICAO_LONGA}\n- Power BI`,
+          link,
+        },
+      },
+    })
+  })
+
+  it('outro site sem descrição legível ou com erro → 502 nao_encontrou com o caminho de colar', async () => {
+    for (const resposta of [
+      { status: 200, url: 'https://a.com/v', html: '<div id="root"></div>' },
+      { status: 403, url: 'https://a.com/v', html: '' },
+    ]) {
+      const baixar = vi.fn().mockResolvedValue(resposta)
+      const r = await json(await criarHandlerBuscarVaga(deps({ baixar }))(pedido({ link: 'https://a.com/v' })))
+      expect(r.status).toBe(502)
+      expect(r.corpo).toEqual({ erro: 'nao_encontrou', mensagem: expect.stringContaining('cole') })
+    }
   })
 
   it('busca a página pública da vaga e devolve texto, cargo, empresa e link limpo', async () => {

@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { RepositorioVagas } from '../dados/vagas'
 import type { ModeloTrabalho, VagaExtraida } from '../dominio/tipos'
-import { ehLinkLinkedIn, ErroIA, type BuscadorVaga, type ClienteIA } from '../ia/cliente'
+import { ehLinkDeVaga, ErroIA, type BuscadorVaga, type ClienteIA } from '../ia/cliente'
 import Campo from './Campo'
 
 type Props = {
   ia: ClienteIA
   repo: RepositorioVagas
-  /** Busca a descrição pelo link (só LinkedIn). Sem ele, só dá para colar o texto. */
+  /** Busca a descrição pelo link (qualquer site público). Sem ele, só dá para colar o texto. */
   buscador?: BuscadorVaga
   aoSalvar: (idVaga: string) => void
   aoVoltar?: () => void
@@ -28,12 +28,14 @@ export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, texto
   const [erro, setErro] = useState<string | null>(null)
   const idModelo = useId()
 
-  async function ler(textoVaga = texto) {
+  /** `cargoDaPagina`: cargo que veio do link; vale mais que o da IA, mas o "Nome da vaga" digitado vale mais ainda. */
+  async function ler(textoVaga = texto, cargoDaPagina = '') {
     setErro(null)
     setOcupado('lendo')
     try {
       const lida = await ia.chamar<VagaExtraida>('extrair-vaga', { texto: textoVaga })
-      setVaga(nome.trim() ? { ...lida, cargo: nome.trim() } : lida)
+      const cargo = nome.trim() || cargoDaPagina.trim()
+      setVaga(cargo ? { ...lida, cargo } : lida)
     } catch (e) {
       setErro(e instanceof ErroIA ? e.message : 'Não deu para ler a vaga. Tente de novo.')
     } finally {
@@ -46,9 +48,11 @@ export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, texto
     setErro(null)
     setOcupado('buscando')
     let textoBuscado: string
+    let cargoBuscado: string
     try {
       const buscada = await buscador.buscar(endereco)
       textoBuscado = buscada.texto
+      cargoBuscado = buscada.cargo
       setTexto(buscada.texto)
       setLink(buscada.link)
     } catch (e) {
@@ -56,13 +60,13 @@ export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, texto
       setOcupado(null)
       return
     }
-    await ler(textoBuscado)
+    await ler(textoBuscado, cargoBuscado)
   }
 
-  // Veio só o link do LinkedIn pelo Compartilhar: busca sozinho (uma vez, mesmo no StrictMode).
+  // Veio só o link pelo Compartilhar: busca sozinho (uma vez, mesmo no StrictMode).
   const jaBuscou = useRef(false)
   useEffect(() => {
-    if (jaBuscou.current || !buscador || textoInicial || !ehLinkLinkedIn(linkInicial)) return
+    if (jaBuscou.current || !buscador || textoInicial || !ehLinkDeVaga(linkInicial)) return
     jaBuscou.current = true
     void buscarELer(linkInicial)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,7 +106,7 @@ export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, texto
             </button>
           )}
         </div>
-        <p className="subtitulo">Cole a descrição completa da vaga ou o link do LinkedIn. O app separa o que importa.</p>
+        <p className="subtitulo">Cole o link da vaga (de qualquer site) ou a descrição completa. O app separa o que importa.</p>
       </header>
 
       {erro && (
@@ -130,7 +134,7 @@ export default function NovaVaga({ ia, repo, buscador, aoSalvar, aoVoltar, texto
               type="button"
               className="botao-secundario"
               onClick={() => buscarELer(link)}
-              disabled={ocupado !== null || !ehLinkLinkedIn(link)}
+              disabled={ocupado !== null || !ehLinkDeVaga(link)}
             >
               {ocupado === 'buscando' ? 'Buscando…' : 'Buscar pelo link'}
             </button>
