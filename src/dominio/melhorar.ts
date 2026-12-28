@@ -6,6 +6,7 @@
 import { antesDe, daIA, type Sugestao } from './adaptar'
 import { textoDoCv } from './nota-regras'
 import { checarSugestao } from './nunca-inventar'
+import { autoriaExagerada } from './autoria'
 import { contemTermo } from './texto'
 import type { AlvoSugestao, Cv, MelhoriaPlanaIA } from './tipos'
 
@@ -24,10 +25,10 @@ const chave = (a: AlvoSugestao) => (a.tipo === 'bullet' ? `b${a.experiencia}.${a
 const fonteDeFatos = (cv: Cv, textoOriginal: string, respostas: string[]) =>
   [textoDoCv(cv), textoOriginal, ...respostas].join('\n')
 
-function faltandoEm(alvo: AlvoSugestao, fonte: string, depois: string): string[] {
+function faltandoEm(cv: Cv, alvo: AlvoSugestao, antes: string, fonte: string, depois: string): string[] {
   return alvo.tipo === 'habilidades'
     ? itens(depois).filter((h) => !contemTermo(fonte, h))
-    : checarSugestao(fonte, depois).faltando.map((f) => f.valor)
+    : [...checarSugestao(fonte, depois).faltando.map((f) => f.valor), ...autoriaExagerada(cv, antes, depois)]
 }
 
 const normalizarDepois = (alvo: AlvoSugestao, depois: string) =>
@@ -48,7 +49,7 @@ export function prepararMelhorias(cv: Cv, textoOriginal: string, brutas: Melhori
     if (!mudou && !pergunta) continue
     if (!mudou) depois = antes
     vistos.add(chave(alvo))
-    const faltando = mudou ? faltandoEm(alvo, fonte, depois) : []
+    const faltando = mudou ? faltandoEm(cv, alvo, antes, fonte, depois) : []
     r.push({
       alvo,
       secao: SECAO[alvo.tipo],
@@ -75,7 +76,7 @@ export function comResposta(
 ): Melhoria {
   const fonte = fonteDeFatos(cv, textoOriginal, [...outrasRespostas, resposta])
   const depois = normalizarDepois(item.alvo, novoDepois)
-  const faltando = faltandoEm(item.alvo, fonte, depois)
+  const faltando = faltandoEm(cv, item.alvo, item.antes, fonte, depois)
   const { editado: _descartado, ...resto } = item
   return { ...resto, depois, resposta, faltando, estado: faltando.length ? 'bloqueada' : 'pendente' }
 }

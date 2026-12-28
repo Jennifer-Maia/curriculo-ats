@@ -71,6 +71,7 @@ function servicos(salva: Adaptacao | null = null, fatos: Fato[] = []) {
     })),
     atualizar: vi.fn().mockResolvedValue(undefined),
     salvarNotaDepois: vi.fn().mockResolvedValue(undefined),
+    salvarConteudo: vi.fn().mockResolvedValue(undefined),
   }
   const repoCandidaturas: RepositorioCandidaturas = {
     registrar: vi.fn(async (idVaga: string, idVersao: string | null) => candidatura(idVaga, idVersao)),
@@ -432,5 +433,55 @@ describe('Tela Adaptar', () => {
     render(<Adaptar idVaga="v1" {...servicos()} exportarPdf={exportarPdf} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Baixar PDF' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/PDF/)
+  })
+})
+
+describe('Autoria honesta e projetos por vaga (spec 0019)', () => {
+  const comEquipe: Cv = {
+    ...cv,
+    experiencias: [{ ...cv.experiencias[0], bullets: ['Ajudei a estruturar a área de Analytics Engineering'] }],
+    projetos: [
+      { nome: 'Projeto A', bullets: ['Usei Python'] },
+      { nome: 'Projeto B', bullets: ['Usei Java'] },
+    ],
+  }
+
+  it('"ajudei a estruturar" → "estruturei" fica bloqueada; "Foi em equipe" manda reescrever', async () => {
+    const s = servicos()
+    vi.mocked(s.repoCv.carregar).mockResolvedValue({ cv: comEquipe, textoOriginal: '', atualizadoEm: '' })
+    const plana = { tipo: 'bullet' as const, experiencia: 0, bullet: 0, depois: 'Estruturei a área de Analytics Engineering', motivo: '', ganho: 1 }
+    vi.mocked(s.ia.chamar).mockResolvedValueOnce({ sugestoes: [plana] })
+    const [cartao] = await gerar(s)
+    expect(within(cartao).queryByRole('button', { name: 'Aceitar' })).not.toBeInTheDocument()
+    vi.mocked(s.ia.chamar).mockResolvedValueOnce({ depois: 'Colaborei na estruturação da área de Analytics Engineering' })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Responder e reescrever' }))
+    const caixa = screen.getByRole('dialog')
+    await userEvent.click(within(caixa).getByRole('radio', { name: 'Foi em equipe' }))
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Reescrever' }))
+    expect(s.ia.chamar).toHaveBeenLastCalledWith(
+      'reescrever-com-resposta',
+      expect.objectContaining({ resposta: 'fiz em equipe, não sozinha', problema: expect.stringContaining('nunca que fez sozinha') }),
+    )
+    expect(await screen.findByRole('button', { name: 'Aceitar' })).toBeEnabled()
+  })
+
+  it('projeto desmarcado sai do PDF desta vaga e fica salvo; o CV base não muda', async () => {
+    const s = servicos({ idVersao: 'ver1', sugestoes: [] })
+    vi.mocked(s.repoCv.carregar).mockResolvedValue({ cv: comEquipe, textoOriginal: '', atualizadoEm: '' })
+    const exportarPdf = vi.fn().mockResolvedValue(undefined)
+    render(<Adaptar idVaga="v1" {...s} exportarPdf={exportarPdf} />)
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Projeto B/ }))
+    expect(s.repoAdaptacoes.salvarConteudo).toHaveBeenCalledWith('ver1', expect.objectContaining({ projetosOcultos: ['Projeto B'] }), expect.any(Number))
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }))
+    expect(exportarPdf.mock.calls[0][0].projetos).toEqual([comEquipe.projetos![0]])
+    expect(s.repoCv.salvar).not.toHaveBeenCalled()
+  })
+
+  it('reabre com a escolha salva', async () => {
+    const s = servicos({ idVersao: 'ver1', sugestoes: [], projetosOcultos: ['Projeto A'] })
+    vi.mocked(s.repoCv.carregar).mockResolvedValue({ cv: comEquipe, textoOriginal: '', atualizadoEm: '' })
+    render(<Adaptar idVaga="v1" {...s} />)
+    expect(await screen.findByRole('checkbox', { name: /Projeto A/ })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Projeto B/ })).toBeChecked()
   })
 })

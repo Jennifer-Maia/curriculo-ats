@@ -3,6 +3,7 @@
  * Experiência e projetos vêm antes da formação: é o que quem recruta para dados procura primeiro (spec 0018).
  * Este módulo só decide O QUE vai no PDF; quem desenha é src/pdf/cv-pdf.ts.
  */
+import { colarPontuacao } from './texto'
 import type { Cv } from './tipos'
 
 export type Bloco =
@@ -29,7 +30,7 @@ const EXTRAS_WINANSI = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”�
  * Acentos do português ficam; seta vira "->"; emoji e afins saem.
  */
 export function paraWinAnsi(texto: string): string {
-  return texto
+  const limpo = texto
     .normalize('NFC')
     .replace(/→/g, '->')
     .replace(/←/g, '<-')
@@ -42,6 +43,7 @@ export function paraWinAnsi(texto: string): string {
     .join('')
     .replace(/ {2,}/g, ' ')
     .trim()
+  return colarPontuacao(limpo)
 }
 
 /** "https://www.github.com/ana/" → "github.com/ana" (cabe melhor e continua legível para o ATS). */

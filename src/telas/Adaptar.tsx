@@ -13,6 +13,7 @@ import {
   aplicarSugestoes,
   daIA,
   prepararSugestoes,
+  montarAdaptado,
   progressoPorSecao,
   sugestoesVigentes,
   NOME_SECAO,
@@ -30,6 +31,7 @@ import {
   reescreverHabilidades,
   type Respostas,
 } from '../dominio/confirmar'
+import { notaRapida } from '../dominio/nota-rapida'
 import { montarAnalise } from '../dominio/analise'
 import { nomeArquivoPdf } from '../dominio/cv-classico'
 import { baixarPdfCv } from '../pdf/baixar'
@@ -63,6 +65,8 @@ type Dados = {
   adaptacao: Adaptacao | null
   candidatura: Candidatura | null
   fatos: Fato[]
+  /** Projetos fora do CV desta vaga (spec 0019). */
+  ocultos: string[]
 }
 
 const mesAtual = () => new Date().toISOString().slice(0, 7)
@@ -111,6 +115,7 @@ export default function Adaptar(props: Props) {
             adaptacao,
             candidatura,
             fatos,
+            ocultos: adaptacao?.projetosOcultos ?? [],
           })
       })
       .catch(() => ativo && setErro('Não deu para abrir. Confira sua conexão e tente de novo.'))
@@ -125,7 +130,7 @@ export default function Adaptar(props: Props) {
     const cv = dados.cv
     const nota = (c: Cv) => montarAnalise({ ...base, cv: c }).notaFinal
     const sugestoes = sugestoesVigentes(cv, dados.adaptacao?.sugestoes ?? [])
-    const adaptado = aplicarSugestoes(cv, sugestoes)
+    const adaptado = montarAdaptado(cv, sugestoes, dados.ocultos)
     const antes = nota(cv)
     // Quanto cada sugestão soma de verdade na nota, se for aceita (mesma conta da nota "com as mudanças").
     const ganhos = new Map(
@@ -162,7 +167,7 @@ export default function Adaptar(props: Props) {
         return
       }
       const nota = montarAnalise({ cv, vaga, evidencias, ia: dados.avaliacao, hoje: mesAtual() }).notaFinal
-      const adaptacao = await repoAdaptacoes.criar(idVaga, preparadas, cv, nota)
+      const adaptacao = await repoAdaptacoes.criar(idVaga, preparadas, montarAdaptado(cv, [], dados.ocultos), nota)
       setDados({ ...dados, adaptacao })
     } catch (e) {
       setErro(e instanceof ErroIA ? e.message : 'Não deu para gerar sugestões agora. Tente de novo.')
@@ -178,7 +183,7 @@ export default function Adaptar(props: Props) {
     const adaptacao = { ...dados.adaptacao, sugestoes, notaDepois: null }
     setDados({ ...dados, adaptacao })
     setFaltasDepois(null)
-    const cvAdaptado = aplicarSugestoes(dados.cv, sugestoesVigentes(dados.cv, sugestoes))
+    const cvAdaptado = montarAdaptado(dados.cv, sugestoes, dados.ocultos)
     const nota = montarAnalise({
       cv: cvAdaptado,
       vaga: dados.vaga,
@@ -190,6 +195,29 @@ export default function Adaptar(props: Props) {
       await repoAdaptacoes.atualizar(adaptacao.idVersao, nova, cvAdaptado, nota)
     } catch {
       setErro('Não deu para salvar sua decisão. Confira a conexão; ela some se você sair da tela.')
+    }
+  }
+
+  /** Põe ou tira um projeto do CV desta vaga; o CV base não muda. */
+  async function alternarProjeto(nome: string) {
+    if (!dados?.cv || !dados.vaga) return
+    const ocultos = dados.ocultos.includes(nome) ? dados.ocultos.filter((n) => n !== nome) : [...dados.ocultos, nome]
+    const adaptacao = dados.adaptacao && { ...dados.adaptacao, notaDepois: null }
+    setDados({ ...dados, ocultos, adaptacao })
+    setFaltasDepois(null)
+    if (!adaptacao) return
+    const adaptado = montarAdaptado(dados.cv, adaptacao.sugestoes, ocultos)
+    const nota = montarAnalise({
+      cv: adaptado,
+      vaga: dados.vaga,
+      evidencias: dados.evidencias,
+      ia: dados.avaliacao,
+      hoje: mesAtual(),
+    }).notaFinal
+    try {
+      await repoAdaptacoes.salvarConteudo(adaptacao.idVersao, adaptado, nota)
+    } catch {
+      setErro('Não deu para salvar a escolha dos projetos. Confira a conexão; ela some se você sair da tela.')
     }
   }
 
@@ -249,7 +277,7 @@ export default function Adaptar(props: Props) {
     setErro(null)
     setExportando(true)
     try {
-      const cvFinal = aplicarSugestoes(dados.cv, sugestoesVigentes(dados.cv, dados.adaptacao?.sugestoes ?? []))
+      const cvFinal = montarAdaptado(dados.cv, dados.adaptacao?.sugestoes ?? [], dados.ocultos)
       await exportarPdf(cvFinal, nomeArquivoPdf(cvFinal.contato.nome, dados.vaga?.empresa ?? ''))
     } catch {
       setErro('Não deu para gerar o PDF. Tente de novo.')
@@ -293,7 +321,11 @@ export default function Adaptar(props: Props) {
   const adaptacao = dados.adaptacao && { ...dados.adaptacao, sugestoes: vigentes }
   const analisada = evidencias.length > 0 || avaliacao !== null
   const notaDepois = antigas > 0 ? null : (adaptacao?.notaDepois ?? null)
-  const temMudanca = adaptacao?.sugestoes.some((s) => s.estado === 'aceita' || s.estado === 'editada') ?? false
+  const projetos = cv?.projetos ?? []
+  const textoVaga = vaga ? [vaga.texto, ...vaga.obrigatorios, ...vaga.desejaveis, ...vaga.palavrasChave].join('\n') : ''
+  const temMudanca =
+    dados.ocultos.length > 0 ||
+    (adaptacao?.sugestoes.some((s) => s.estado === 'aceita' || s.estado === 'editada') ?? false)
   const obrigatorios = evidencias.filter((e) => e.obrigatorio)
   const faltasBase = obrigatorios.filter((e) => e.status === 'falta').length
 
@@ -475,6 +507,27 @@ export default function Adaptar(props: Props) {
               <h3>Habilidades</h3>
               <p>{notas.adaptado.habilidades.join(' · ')}</p>
             </details>
+          )}
+
+          {projetos.length > 0 && (
+            <fieldset className="projetos-vaga">
+              <legend>Projetos neste currículo</legend>
+              <p className="dica">Deixe os 2 ou 3 que mais combinam com a vaga. Seu CV base não muda.</p>
+              {projetos.map((p, i) => {
+                const combina = notaRapida(textoVaga, [p.nome, ...p.bullets].join('\n')).tem
+                return (
+                  <label key={i}>
+                    <input
+                      type="checkbox"
+                      checked={!dados.ocultos.includes(p.nome)}
+                      onChange={() => alternarProjeto(p.nome)}
+                    />{' '}
+                    {p.nome}
+                    {combina.length > 0 && <small> · combina: {combina.join(', ')}</small>}
+                  </label>
+                )
+              })}
+            </fieldset>
           )}
 
           <section className="concluir" aria-label="Concluir">

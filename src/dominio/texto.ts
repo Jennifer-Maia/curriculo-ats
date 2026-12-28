@@ -5,6 +5,9 @@ export function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
+/** "30 minutos ; os" → "30 minutos; os". O PDF quebra o texto em negrito e deixa espaço antes da pontuação. */
+export const colarPontuacao = (t: string) => t.replace(/(\S)[ \t]+([,;:.])(?=\s|$)/g, '$1$2')
+
 /** Remove pontuação solta do fim de uma palavra: "Databricks." → "Databricks". */
 export function semPontuacaoFinal(palavra: string): string {
   return palavra.replace(/[.\-_]+$/, '')

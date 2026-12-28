@@ -7,6 +7,7 @@
  */
 import { textoDoCv } from './nota-regras'
 import { checarSugestao } from './nunca-inventar'
+import { autoriaExagerada } from './autoria'
 import { contemTermo } from './texto'
 import type { AlvoSugestao, Cv, SugestaoIA, SugestaoPlanaIA } from './tipos'
 
@@ -78,7 +79,7 @@ export function prepararSugestoes(cv: Cv, textoOriginal: string, brutas: Sugesta
     const faltando =
       s.alvo.tipo === 'habilidades'
         ? itens(depois).filter((h) => !contemTermo(base, h))
-        : checarSugestao(base, depois).faltando.map((f) => f.valor)
+        : [...checarSugestao(base, depois).faltando.map((f) => f.valor), ...autoriaExagerada(cv, antes, depois)]
 
     resultado.push({
       alvo: s.alvo,
@@ -116,6 +117,13 @@ export function aplicarSugestoes(cv: Cv, sugestoes: Sugestao[]): Cv {
     }
   }
   return novo
+}
+
+/** O CV que vai para a vaga: sugestões que ainda valem, sem os projetos que a pessoa tirou. */
+export function montarAdaptado(cv: Cv, sugestoes: Sugestao[], ocultos: string[]): Cv {
+  const novo = aplicarSugestoes(cv, sugestoesVigentes(cv, sugestoes))
+  if (!ocultos.length) return novo
+  return { ...novo, projetos: (novo.projetos ?? []).filter((p) => !ocultos.includes(p.nome)), projetosOcultos: ocultos }
 }
 
 const RESOLVIDA: EstadoSugestao[] = ['aceita', 'editada', 'recusada']
