@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Acao } from '../acoes.ts'
 import { esquemaCv } from './extrair-cv.ts'
+import { linhasExtras } from './texto-cv.ts'
 import { REGRA_NIVEL } from './regras.ts'
 
 type CvEntrada = z.infer<typeof esquemaCv>
@@ -13,6 +14,7 @@ const linhasDoCv = (cv: CvEntrada) => [
   ]),
   `Habilidades: ${cv.habilidades.join(', ') || '(vazio)'}`,
   `Formação: ${cv.formacao.map((f) => `${f.curso} — ${f.instituicao}`).join('; ') || '(vazio)'}`,
+  ...linhasExtras(cv),
 ]
 
 // ---------------------------------------------------------------- melhorar-cv

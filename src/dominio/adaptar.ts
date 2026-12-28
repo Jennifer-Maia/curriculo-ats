@@ -50,6 +50,20 @@ export function antesDe(cv: Cv, alvo: AlvoSugestao): string | null {
   }
 }
 
+/** Lista nova + as habilidades do CV que a IA deixou de fora, no fim. Quem tira habilidade é a pessoa. */
+function semPerderHabilidades(antes: string, depois: string): string {
+  const novas = itens(depois)
+  if (novas.length === 0) return ''
+  return [...novas, ...itens(antes).filter((h) => !novas.some((n) => contemTermo(n, h)))].join('\n')
+}
+
+/**
+ * Sugestões que ainda valem para este CV base. Se a pessoa mudou o CV depois, o índice [exp, bullet] pode
+ * apontar para outra empresa: só vale o que ainda bate com o "antes".
+ */
+export const sugestoesVigentes = <S extends Sugestao>(cv: Cv, sugestoes: S[]): S[] =>
+  sugestoes.filter((s) => antesDe(cv, s.alvo) === s.antes)
+
 /** @param textoOriginal texto importado do CV (também conta como fonte de fatos). */
 export function prepararSugestoes(cv: Cv, textoOriginal: string, brutas: SugestaoIA[]): Sugestao[] {
   const base = `${textoDoCv(cv)}\n${textoOriginal}`
@@ -58,7 +72,7 @@ export function prepararSugestoes(cv: Cv, textoOriginal: string, brutas: Sugesta
   for (const s of brutas) {
     const antes = antesDe(cv, s.alvo)
     if (antes === null) continue
-    const depois = s.alvo.tipo === 'habilidades' ? itens(s.depois).join('\n') : s.depois.trim()
+    const depois = s.alvo.tipo === 'habilidades' ? semPerderHabilidades(antes, s.depois) : s.depois.trim()
     if (!depois || depois === antes.trim()) continue
 
     const faltando =

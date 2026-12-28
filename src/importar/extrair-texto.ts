@@ -48,6 +48,15 @@ export function juntarLinhasPdf(paginas: ItemPdf[][]): string {
     .join('\n\n')
 }
 
+/**
+ * Acrescenta os endereços dos links do PDF: em "LinkedIn • GitHub" o endereço fica escondido no link e
+ * não aparece no texto (spec 0018). E-mail e repetidos ficam de fora.
+ */
+export function comLinks(texto: string, urls: string[]): string {
+  const novos = [...new Set(urls)].filter((u) => /^https?:\/\//i.test(u) && !texto.includes(u))
+  return texto && novos.length ? `${texto}\n\nLinks do arquivo:\n${novos.join('\n')}` : texto
+}
+
 async function textoDoPdf(dados: ArrayBuffer): Promise<string> {
   const pdfjs = await import('pdfjs-dist')
   const { default: worker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
@@ -56,11 +65,14 @@ async function textoDoPdf(dados: ArrayBuffer): Promise<string> {
   try {
     const doc = await tarefa.promise
     const paginas: ItemPdf[][] = []
+    const urls: string[] = []
     for (let p = 1; p <= doc.numPages; p++) {
-      const conteudo = await (await doc.getPage(p)).getTextContent()
+      const pagina = await doc.getPage(p)
+      const conteudo = await pagina.getTextContent()
+      for (const a of await pagina.getAnnotations()) if (typeof a.url === 'string') urls.push(a.url)
       paginas.push(conteudo.items.filter((i): i is ItemPdf & typeof i => 'str' in i))
     }
-    return juntarLinhasPdf(paginas)
+    return comLinks(juntarLinhasPdf(paginas), urls)
   } finally {
     await tarefa.destroy()
   }

@@ -42,15 +42,15 @@ describe('paraWinAnsi (fonte padrão do PDF)', () => {
 })
 
 describe('montarCvClassico', () => {
-  it('segue a ordem: nome, contato, resumo, formação, experiência, competências, idiomas', () => {
+  it('segue a ordem: nome, contato, resumo, experiência, competências, formação, idiomas', () => {
     const blocos = montarCvClassico(cv)
     expect(blocos[0]).toEqual({ tipo: 'nome', texto: 'Ana Souza' })
     expect(blocos[1]).toEqual({ tipo: 'contato', texto: 'Curitiba · (41) 9999-0000 · ana@ex.com · linkedin.com/in/ana' })
     expect(blocos.filter((b) => b.tipo === 'secao').map((b) => b.texto)).toEqual([
       'RESUMO PROFISSIONAL',
-      'FORMAÇÃO ACADÊMICA',
       'EXPERIÊNCIA PROFISSIONAL',
       'COMPETÊNCIAS',
+      'FORMAÇÃO ACADÊMICA',
       'IDIOMAS',
     ])
   })
@@ -67,6 +67,26 @@ describe('montarCvClassico', () => {
     const blocos = montarCvClassico(cv)
     expect(blocos).toContainEqual({ tipo: 'item', texto: 'Tecnólogo em ADS — UNINTER', direita: 'abr. 2024' })
     expect(blocos).toContainEqual({ tipo: 'paragrafo', texto: 'Python • SQL • PySpark' })
+  })
+
+  it('título, links, projetos e cursos entram no PDF (spec 0018)', () => {
+    const blocos = montarCvClassico({
+      ...cv,
+      titulo: 'Engenheira de Dados',
+      contato: { ...cv.contato, github: 'https://www.github.com/ana/', portfolio: 'https://ana.dev' },
+      projetos: [{ nome: 'Validador', link: 'https://github.com/ana/validador', bullets: ['Criei em Python'] }],
+      cursos: [{ nome: 'Fundamentos', instituicao: 'Academia', conclusao: '2025-03' }],
+    })
+    expect(blocos[1]).toEqual({ tipo: 'titulo', texto: 'Engenheira de Dados' })
+    expect(blocos[2].texto).toContain('github.com/ana · ana.dev')
+    expect(blocos).toContainEqual({ tipo: 'item', texto: 'Validador', direita: '' })
+    expect(blocos).toContainEqual({ tipo: 'paragrafo', texto: 'github.com/ana/validador' })
+    expect(blocos).toContainEqual({ tipo: 'bullet', texto: 'Criei em Python' })
+    expect(blocos).toContainEqual({ tipo: 'item', texto: 'Fundamentos — Academia', direita: 'mar. 2025' })
+    expect(blocos.filter((b) => b.tipo === 'secao').map((b) => b.texto)).toEqual([
+      'RESUMO PROFISSIONAL', 'EXPERIÊNCIA PROFISSIONAL', 'PROJETOS', 'COMPETÊNCIAS', 'FORMAÇÃO ACADÊMICA',
+      'CURSOS E CERTIFICAÇÕES', 'IDIOMAS',
+    ])
   })
 
   it('pula seções vazias e campos de contato vazios', () => {

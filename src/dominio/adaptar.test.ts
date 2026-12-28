@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aplicarSugestoes, daIA, prepararSugestoes, progressoPorSecao, type Sugestao } from './adaptar'
+import { aplicarSugestoes, daIA, prepararSugestoes, progressoPorSecao, sugestoesVigentes, type Sugestao } from './adaptar'
 import type { Cv, SugestaoIA } from './tipos'
 
 const cv: Cv = {
@@ -74,6 +74,20 @@ describe('aplicarSugestoes', () => {
   it('habilidades aceitas viram a nova lista', () => {
     const [h] = prepararSugestoes(cv, '', [{ alvo: { tipo: 'habilidades' }, depois: 'SQL\nPython\nPower BI', motivo: '', ganho: 1 }])
     expect(aplicarSugestoes(cv, [{ ...h, estado: 'aceita' }]).habilidades).toEqual(['SQL', 'Python', 'Power BI'])
+  })
+})
+
+describe('proteções da adaptação (spec 0018)', () => {
+  it('habilidade que a IA esqueceu volta para o fim da lista', () => {
+    const [h] = prepararSugestoes(cv, '', [{ alvo: { tipo: 'habilidades' }, depois: 'SQL', motivo: '', ganho: 1 }])
+    expect(h.depois).toBe('SQL\nPython\nPower BI')
+  })
+
+  it('se o CV base mudou, a sugestão antiga não cai em outra experiência', () => {
+    const s = prepararSugestoes(cv, '', [ia[1]])
+    const nova = { cargo: 'Engenheira', empresa: 'Nova', inicio: '2026-01', fim: null, bullets: ['a', 'b'] }
+    expect(sugestoesVigentes(cv, s)).toHaveLength(1)
+    expect(sugestoesVigentes({ ...cv, experiencias: [nova, ...cv.experiencias] }, s)).toEqual([])
   })
 })
 

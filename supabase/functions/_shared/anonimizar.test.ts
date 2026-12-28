@@ -110,3 +110,15 @@ describe('toda ação que pode usar a reserva envia o texto limpo', () => {
     if (nome !== 'extrair-vaga') expect(mensagem).not.toContain('Curitiba')
   })
 })
+
+it('links de projeto e do contato saem; a ferramenta GitHub fica (spec 0018)', () => {
+  const a = anonimizar({
+    cv: {
+      contato: { nome: 'Ana Souza', github: 'GitHub', portfolio: 'https://meusite.xyz' },
+      resumo: 'Uso GitHub. Veja meusite.xyz ou https://meusite.xyz',
+      projetos: [{ nome: 'P', link: 'outrosite.xyz/p', bullets: [] }],
+    },
+  })
+  expect(a.cv.resumo).toContain('Uso GitHub')
+  expect(JSON.stringify(a)).not.toMatch(/https:|outrosite/)
+})

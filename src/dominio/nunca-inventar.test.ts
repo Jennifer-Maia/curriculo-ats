@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checarSugestao } from './nunca-inventar'
+import { numerosPerdidos, checarSugestao } from './nunca-inventar'
 
 const cvBase = `
 Engenheira de Dados — WAP Tecnologia (2021–2024)
@@ -89,4 +89,9 @@ describe('checarSugestao — nunca inventar', () => {
     expect(checarSugestao(cvBase, 'Conhecimentos avançados de Python.').faltando).toEqual([{ tipo: 'nivel', valor: 'avançados' }])
     expect(checarSugestao(`${cvBase}\nPython avançado.`, 'Conhecimentos avançados de Python.').aprovada).toBe(true)
   })
+})
+
+it('numerosPerdidos: mostra o resultado medido que sumiu na reescrita', () => {
+  expect(numerosPerdidos('Modelei 157 tabelas em 2 anos', 'Modelei tabelas em 2 anos')).toEqual(['157'])
+  expect(numerosPerdidos('Modelei 157 tabelas', 'Criei 157 tabelas Gold')).toEqual([])
 })

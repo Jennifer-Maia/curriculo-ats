@@ -5,16 +5,19 @@
 import { contemTermo } from './texto'
 import type { Cv, StatusRequisito, Vaga } from './tipos'
 
-/** Pesos de cada regra (somam 100). Ajuste aqui — é o único lugar. */
+/**
+ * Pesos de cada regra (somam 100). Ajuste aqui — é o único lugar.
+ * O que a vaga pede vale 70: CV bem formatado, mas sem nada da vaga, não pode parecer mediano (spec 0018).
+ */
 export const PESOS_REGRAS = {
-  obrigatorios: 35,
-  desejaveis: 15,
-  secoes: 10,
-  contato: 10,
-  datas: 10,
-  bulletsComNumero: 10,
-  tamanho: 5,
-  formato: 5,
+  obrigatorios: 50,
+  desejaveis: 20,
+  secoes: 7,
+  contato: 5,
+  datas: 5,
+  bulletsComNumero: 8,
+  tamanho: 3,
+  formato: 2,
 } as const
 
 /** Peso das regras na nota final; o resto vem da avaliação semântica da IA. */
@@ -56,12 +59,15 @@ const NOMES: Record<IdRegra, string> = {
 export function textoDoCv(cv: Cv): string {
   const { contato: c } = cv
   return [
-    c.nome, c.email, c.telefone, c.local, c.linkedin ?? '',
+    c.nome, c.email, c.telefone, c.local, c.linkedin ?? '', c.github ?? '', c.portfolio ?? '',
+    cv.titulo ?? '',
     cv.resumo,
     ...cv.experiencias.flatMap((e) => [e.cargo, e.empresa, ...e.bullets]),
     ...cv.formacao.flatMap((f) => [f.curso, f.instituicao]),
     ...cv.habilidades,
     ...(cv.idiomas ?? []),
+    ...(cv.projetos ?? []).flatMap((p) => [p.nome, p.link ?? '', ...p.bullets]),
+    ...(cv.cursos ?? []).flatMap((x) => [x.nome, x.instituicao]),
   ].join('\n')
 }
 

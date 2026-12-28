@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { RepositorioCv } from '../dados/cv-base'
 import type { RepositorioMelhorias, RodadaMelhorias } from '../dados/melhorias'
-import { aplicarSugestoes, NOME_SECAO, progressoPorSecao, textoFinal } from '../dominio/adaptar'
+import { antesDe, aplicarSugestoes, NOME_SECAO, progressoPorSecao, textoFinal } from '../dominio/adaptar'
 import { diagnosticarCv, type AchadoCv } from '../dominio/diagnostico-cv'
 import { comResposta, itensAtuais, prepararMelhorias, type Melhoria } from '../dominio/melhorar'
 import type { Cv, MelhoriaPlanaIA, SecaoCv } from '../dominio/tipos'
@@ -145,6 +145,13 @@ export default function MelhorarCv({ ia, repoCv, repoMelhorias, aoVoltar }: Prop
     let texto: string | null = null
     if (resolvido(novo)) texto = textoFinal(novo)
     else if (antigo && resolvido(antigo)) texto = novo.antes
+    // O CV base mudou por fora (edição, reimportação)? Então este índice pode ser de outra experiência.
+    const noCv = antesDe(dados.cv, novo.alvo)?.trim()
+    const esperado = [novo.antes.trim(), antigo && resolvido(antigo) ? textoFinal(antigo).trim() : null]
+    if (texto !== null && (noCv === undefined || !esperado.includes(noCv))) {
+      setErro('Seu CV base mudou depois desta melhoria. Gere melhorias de novo para não trocar o texto errado.')
+      return
+    }
     const cvNovo =
       texto === null ? undefined : aplicarSugestoes(dados.cv, [{ ...novo, estado: 'editada', editado: texto }])
     await trocar(novo, cvNovo)

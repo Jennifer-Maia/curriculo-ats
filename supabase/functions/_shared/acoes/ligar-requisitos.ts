@@ -17,7 +17,7 @@ const saida = z.object({
       status: z.enum(['comprovado', 'parcial', 'falta']),
       trechos: z.array(
         z.object({
-          secao: z.enum(['resumo', 'experiencia', 'formacao', 'habilidades', 'idiomas']),
+          secao: z.enum(['resumo', 'experiencia', 'formacao', 'habilidades', 'idiomas', 'projetos', 'cursos']),
           trecho: z.string(),
         }),
       ),
@@ -28,6 +28,7 @@ const saida = z.object({
 const SISTEMA = `Você compara requisitos de uma vaga com um currículo (CV). Para cada requisito:
 - Procure no CV trechos que comprovem o requisito. Copie cada trecho exatamente como está no CV
   (letra por letra; pode ser um bullet inteiro, uma habilidade ou parte de uma frase). Nunca reescreva.
+- Projeto pessoal ou curso prova conhecimento. Se o requisito pede experiência profissional ou anos, é "parcial".
 - status "comprovado": o CV mostra o requisito claramente.
 - status "parcial": o CV mostra algo relacionado (tecnologia parecida, nível menor, uso indireto).
 - status "falta": o CV não mostra nada; trechos = [].
