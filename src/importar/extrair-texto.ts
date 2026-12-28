@@ -3,6 +3,8 @@
  * segue o fluxo de "colar texto". pdf.js e mammoth só são baixados quando a pessoa escolhe um arquivo.
  */
 
+import { colarPontuacao } from '../dominio/texto'
+
 export type TipoArquivo = 'pdf' | 'docx' | 'doc'
 
 export function tipoDoArquivo(nome: string, mime: string): TipoArquivo | null {
@@ -36,11 +38,11 @@ export function juntarLinhasPdf(paginas: ItemPdf[][]): string {
       return linhas
         .sort((a, b) => b.y - a.y)
         .map((l) =>
-          l.partes
+          colarPontuacao(l.partes
             .sort((a, b) => a.x - b.x)
             .reduce((acc, p) => (acc === '' ? p.s : /\s$/.test(acc) ? acc + p.s : `${acc} ${p.s}`), '')
             .replace(/\s+/g, ' ')
-            .trim(),
+            .trim()),
         )
         .join('\n')
     })

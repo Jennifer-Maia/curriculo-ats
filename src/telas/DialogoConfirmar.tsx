@@ -1,12 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Sugestao } from '../dominio/adaptar'
 import { MAXIMO_RESPOSTA, pedidoDeReescrita, type Nivel, type Respostas } from '../dominio/confirmar'
+import { ehAutoria } from '../dominio/autoria'
 import type { Cv } from '../dominio/tipos'
 
 const OPCOES: { nivel: Nivel; rotulo: string }[] = [
   { nivel: 'sim', rotulo: 'É verdade' },
   { nivel: 'pouco', rotulo: 'Sei um pouco' },
   { nivel: 'nao', rotulo: 'Não tenho' },
+]
+
+const OPCOES_AUTORIA: typeof OPCOES = [
+  { nivel: 'sim', rotulo: 'Fiz sozinha' },
+  { nivel: 'nao', rotulo: 'Foi em equipe' },
 ]
 
 /** Caixa de diálogo: uma pergunta por item que não está no CV base (spec 0005). */
@@ -53,7 +59,7 @@ export default function DialogoConfirmar(props: {
       {s.faltando.map((t) => (
         <fieldset key={t}>
           <legend>{t}</legend>
-          {OPCOES.map((o) => (
+          {(ehAutoria(t) ? OPCOES_AUTORIA : OPCOES).map((o) => (
             <label key={o.nivel}>
               <input
                 type="radio"

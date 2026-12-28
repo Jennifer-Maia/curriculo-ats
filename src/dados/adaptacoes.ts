@@ -8,6 +8,8 @@ export type Adaptacao = {
   sugestoes: Sugestao[]
   /** Nota da análise completa do CV adaptado (spec 0014); null se ainda não calculada ou se mudou algo depois. */
   notaDepois?: number | null
+  /** Projetos que a pessoa tirou desta vaga (spec 0019). */
+  projetosOcultos?: string[]
 }
 
 export interface RepositorioAdaptacoes {
@@ -17,6 +19,8 @@ export interface RepositorioAdaptacoes {
   criar(idVaga: string, sugestoes: Sugestao[], cvAdaptado: Cv, nota: number): Promise<Adaptacao>
   /** Grava a sugestão (texto, decisão, o que falta) e o CV adaptado resultante. */
   atualizar(idVersao: string, sugestao: Sugestao, cvAdaptado: Cv, nota: number): Promise<void>
+  /** Grava o CV adaptado depois de escolher os projetos da vaga. */
+  salvarConteudo(idVersao: string, cvAdaptado: Cv, nota: number): Promise<void>
   /** Grava a nota da análise completa do CV adaptado. */
   salvarNotaDepois(idVersao: string, nota: number): Promise<void>
 }
@@ -52,7 +56,7 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
     async carregar(idVaga) {
       const versao = await supabase
         .from('cv_versoes')
-        .select('id, nota_completa')
+        .select('id, nota_completa, conteudo')
         .eq('vaga_id', idVaga)
         .order('criado_em', { ascending: false })
         .limit(1)
@@ -69,6 +73,7 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
         idVersao: versao.data.id,
         sugestoes: (data as LinhaSugestao[]).map(paraSugestao),
         notaDepois: (versao.data.nota_completa as number | null) ?? null,
+        projetosOcultos: (versao.data.conteudo as Partial<Cv> | null)?.projetosOcultos ?? [],
       }
     },
     async criar(idVaga, sugestoes, cvAdaptado, nota) {
@@ -109,6 +114,13 @@ export function repositorioAdaptacoesSupabase(supabase: SupabaseClient): Reposit
       ])
       if (sug.error) throw sug.error
       if (versao.error) throw versao.error
+    },
+    async salvarConteudo(idVersao, cvAdaptado, nota) {
+      const { error } = await supabase
+        .from('cv_versoes')
+        .update({ conteudo: cvAdaptado, nota_ats: nota, nota_completa: null })
+        .eq('id', idVersao)
+      if (error) throw error
     },
     async salvarNotaDepois(idVersao, nota) {
       const { error } = await supabase.from('cv_versoes').update({ nota_completa: nota }).eq('id', idVersao)

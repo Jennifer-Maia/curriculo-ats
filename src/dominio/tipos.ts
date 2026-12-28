@@ -38,6 +38,8 @@ export type Cv = {
   /** Opcionais: CVs salvos antes da spec 0018 não têm. */
   projetos?: Projeto[]
   cursos?: Curso[]
+  /** Só no CV adaptado (spec 0019): nomes dos projetos que a pessoa tirou desta vaga. */
+  projetosOcultos?: string[]
   /** Texto como foi importado (PDF/DOCX/colado), quando houver. Usado para checar formato. */
   textoOriginal?: string
 }

@@ -486,3 +486,9 @@ section > button + button, section > .botao-principal + .botao-secundario, secti
   .pagina { max-width: 84rem; }
   .colunas { grid-template-columns: minmax(24rem, 29rem) minmax(0, 1fr); }
 }
+
+/* Projetos neste currículo (spec 0019): uma caixa por linha, fácil de tocar no celular. */
+.projetos-vaga label {
+  display: block;
+  padding: 0.5rem 0;
+}

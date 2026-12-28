@@ -6,6 +6,7 @@ import type { Sugestao } from './adaptar'
 import { textoDoCv } from './nota-regras'
 import { checarSugestao, ehPalavraDeNivel } from './nunca-inventar'
 import { textoFinal } from './adaptar'
+import { autoriaExagerada, ehAutoria, mesmaAutoria } from './autoria'
 import { contemTermo } from './texto'
 import type { Cv } from './tipos'
 
@@ -27,8 +28,9 @@ const liberadosDe = (s: Sugestao, r: Respostas) =>
 
 /** Entrada da ação `reescrever-com-resposta`. */
 export function pedidoDeReescrita(cv: Cv, s: Sugestao, r: Respostas, comentario = '') {
-  const negados = s.faltando.filter((t) => r[t]?.nivel === 'nao')
-  const fatos = fatosDe(s, r).map((t) => {
+  const emEquipe = s.faltando.filter((t) => ehAutoria(t) && r[t] && r[t].nivel !== 'sim')
+  const negados = s.faltando.filter((t) => r[t]?.nivel === 'nao' && !ehAutoria(t))
+  const fatos = fatosDe(s, r).filter((t) => !emEquipe.includes(t)).map((t) => {
     const detalhe = r[t].detalhe.trim()
     return `${t}: ${r[t].nivel === 'sim' ? 'é verdade' : 'sei só um pouco, nível básico'}${detalhe ? ` (${detalhe})` : ''}`
   })
@@ -38,9 +40,15 @@ export function pedidoDeReescrita(cv: Cv, s: Sugestao, r: Respostas, comentario 
     problema: [
       'O item cita coisas que não estavam no CV. Reescreva com naturalidade, sem exagerar o que a pessoa sabe pouco.',
       ...(negados.length ? [`Tire totalmente do texto, porque a pessoa não tem: ${negados.join(', ')}.`] : []),
+      ...(emEquipe.length
+        ? [`Foi trabalho em equipe: diga que a pessoa ajudou, participou ou colaborou, nunca que fez sozinha. Trecho: ${emEquipe.join('; ')}.`]
+        : []),
     ].join(' '),
     pergunta: `Isto é verdade? ${s.faltando.join(', ')}`,
-    resposta: [fatos.length ? fatos.join('; ') : 'Não tenho nenhum desses itens.', comentario.trim()]
+    resposta: [
+      [...fatos, ...(emEquipe.length ? ['fiz em equipe, não sozinha'] : [])].join('; ') || 'Não tenho nenhum desses itens.',
+      comentario.trim(),
+    ]
       .filter(Boolean)
       .join('. Comentário: '),
   }
@@ -84,10 +92,14 @@ export function aplicarRespostas(cv: Cv, textoOriginal: string, s: Sugestao, r: 
   if (!depois) throw new Error('Texto vazio')
   const fatos = liberadosDe(s, r).flatMap((t) => [t, `${t} (básico)`, r[t].detalhe])
   const fonte = [textoDoCv(cv), textoOriginal, ...fatos].join('\n')
+  const autoriaConfirmada = Object.keys(r).filter((t) => ehAutoria(t) && r[t].nivel === 'sim')
   const faltando =
     s.alvo.tipo === 'habilidades'
       ? linhas(depois).filter((h) => !contemTermo(fonte, h))
-      : checarSugestao(fonte, depois).faltando.map((f) => f.valor)
+      : [
+          ...checarSugestao(fonte, depois).faltando.map((f) => f.valor),
+          ...autoriaExagerada(cv, s.antes, depois).filter((t) => !autoriaConfirmada.some((c) => mesmaAutoria(t, c))),
+        ]
   const { editado: _descartado, ...resto } = s
   return { ...resto, depois, faltando, estado: faltando.length ? 'bloqueada' : 'pendente' }
 }

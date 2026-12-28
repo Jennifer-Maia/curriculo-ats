@@ -38,6 +38,7 @@ describe('ação sugerir', () => {
     expect(p.mensagem).toContain('dbt')
     expect(p.sistema).toMatch(/nunca/i)
     expect(p.sistema).toMatch(/especialista/i) // nível honesto (spec 0012)
+    expect(p.sistema).toMatch(/trabalho em equipe\s+continua em equipe/i) // autoria (spec 0019)
   })
 
   it('fatos confirmados pela pessoa (spec 0015): opcionais, e entram no pedido', () => {
