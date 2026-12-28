@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conferirExtracao } from './conferir-extracao'
+import { conferirExtracao, conferirOmissoes } from './conferir-extracao'
 import type { Cv } from './tipos'
 
 const texto = `Ana Lima — Recife, PE — ana@ex.com
@@ -41,5 +41,28 @@ describe('conferirExtracao', () => {
       { secao: 'Experiência', trecho: 'Criei 40 painéis em Tableau', faltando: ['40', 'Tableau'] },
       { secao: 'Habilidades', trecho: 'Spark', faltando: ['Spark'] },
     ])
+  })
+})
+
+describe('conferirOmissoes (spec 0018)', () => {
+  const comProjeto = `${texto}
+Projetos
+Validador de contratos antes da ingestão no Lakehouse
+mar. 2021 – atual
+https://github.com/ana/validador`
+
+  it('CV completo não gera aviso', () => {
+    expect(conferirOmissoes(cv, texto)).toEqual([])
+  })
+
+  it('aponta a linha que não entrou em nenhuma seção, e para quando ela entra', () => {
+    const linha = 'Validador de contratos antes da ingestão no Lakehouse'
+    expect(conferirOmissoes(cv, comProjeto)).toEqual([linha])
+    expect(conferirOmissoes({ ...cv, projetos: [{ nome: linha, bullets: [] }] }, comProjeto)).toEqual([])
+  })
+
+  it('endereço que não está no texto é apontado', () => {
+    const c: Cv = { ...cv, contato: { ...cv.contato, github: 'github.com/inventado' } }
+    expect(conferirExtracao(c, texto)).toEqual([{ secao: 'Contato', trecho: 'github.com/inventado', faltando: ['github.com/inventado'] }])
   })
 })

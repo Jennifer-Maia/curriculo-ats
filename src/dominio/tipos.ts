@@ -6,6 +6,8 @@ export type Contato = {
   telefone: string
   local: string
   linkedin?: string
+  github?: string
+  portfolio?: string
 }
 
 export type Experiencia = {
@@ -19,13 +21,23 @@ export type Experiencia = {
 
 export type Formacao = { curso: string; instituicao: string; conclusao?: string }
 
+export type Projeto = { nome: string; link?: string; bullets: string[] }
+
+/** Curso livre ou certificação (formação acadêmica fica em `Formacao`). */
+export type Curso = { nome: string; instituicao: string; conclusao?: string }
+
 export type Cv = {
   contato: Contato
+  /** Título profissional, logo abaixo do nome (spec 0018). */
+  titulo?: string
   resumo: string
   experiencias: Experiencia[]
   formacao: Formacao[]
   habilidades: string[]
   idiomas?: string[]
+  /** Opcionais: CVs salvos antes da spec 0018 não têm. */
+  projetos?: Projeto[]
+  cursos?: Curso[]
   /** Texto como foi importado (PDF/DOCX/colado), quando houver. Usado para checar formato. */
   textoOriginal?: string
 }

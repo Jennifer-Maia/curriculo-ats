@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { RepositorioCv } from '../dados/cv-base'
-import { conferirExtracao } from '../dominio/conferir-extracao'
+import { conferirExtracao, conferirOmissoes } from '../dominio/conferir-extracao'
 import type { Cv } from '../dominio/tipos'
 import { ErroIA, type ClienteIA } from '../ia/cliente'
 import { limparCv } from '../dominio/limpar-cv'
@@ -39,6 +39,7 @@ export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = ex
   const [salvando, setSalvando] = useState(false)
   const idTexto = useId()
   const idAlertas = useId()
+  const idOmissoes = useId()
 
   useEffect(() => {
     let ativo = true
@@ -65,6 +66,7 @@ export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = ex
   }, [repo])
 
   const alertas = useMemo(() => (cv ? conferirExtracao(cv, texto) : []), [cv, texto])
+  const omissoes = useMemo(() => (cv ? conferirOmissoes(cv, texto) : []), [cv, texto])
 
   async function separar() {
     setErro(null)
@@ -201,6 +203,21 @@ export default function MeuCvBase({ ia, repo, aoVoltar, aoMelhorar, extrair = ex
                   <li key={i}>
                     <strong>{a.secao}:</strong> “{a.trecho}” — não achei {a.faltando.join(', ')}
                   </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {omissoes.length > 0 && (
+            <section className="alertas" aria-labelledby={idOmissoes}>
+              <h2 id={idOmissoes}>Pode ter ficado de fora</h2>
+              <p>
+                Estas linhas do seu currículo não aparecem em nenhuma seção abaixo. Se fizerem falta, acrescente ou toque em
+                "Reimportar". Se você tirou de propósito, ignore.
+              </p>
+              <ul>
+                {omissoes.map((l, i) => (
+                  <li key={i}>{l}</li>
                 ))}
               </ul>
             </section>

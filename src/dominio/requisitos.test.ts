@@ -77,6 +77,26 @@ describe('conferirLigacoes', () => {
     expect(conferirLigacoes(requisitos, ia, cv)).toHaveLength(3)
   })
 
+  it('habilidade curta inteira vale (SQL, AWS); pedaço de palavra não ("Java" em "JavaScript")', () => {
+    const outro: Cv = { ...cv, habilidades: ['SQL', 'AWS', 'JavaScript'] }
+    const reqs = requisitosDaVaga({ obrigatorios: ['SQL', 'AWS', 'Java'], desejaveis: [] })
+    const ia: LigacaoIA[] = reqs.map((r) => ({ indice: r.indice, status: 'comprovado', trechos: [{ secao: 'habilidades', trecho: r.texto }] }))
+    expect(conferirLigacoes(reqs, ia, outro).map((r) => r.status)).toEqual(['comprovado', 'comprovado', 'falta'])
+  })
+
+  it('projeto e curso valem como prova (spec 0018)', () => {
+    const outro: Cv = {
+      ...cv,
+      projetos: [{ nome: 'Pipeline', bullets: ['Processei dados com Spark'] }],
+      cursos: [{ nome: 'Python para Dados', instituicao: 'Academia' }],
+    }
+    const ia: LigacaoIA[] = [
+      { indice: 1, status: 'comprovado', trechos: [{ secao: 'projetos', trecho: 'Processei dados com Spark' }] },
+      { indice: 2, status: 'parcial', trechos: [{ secao: 'cursos', trecho: 'Python para Dados' }] },
+    ]
+    expect(conferirLigacoes(requisitos, ia, outro).map((r) => r.status)).toEqual(['falta', 'comprovado', 'parcial'])
+  })
+
   it('trecho muito curto não vale como prova', () => {
     const ia: LigacaoIA[] = [{ indice: 0, status: 'comprovado', trechos: [{ secao: 'resumo', trecho: 'em' }] }]
     expect(conferirLigacoes(requisitos, ia, cv)[0].status).toBe('falta')

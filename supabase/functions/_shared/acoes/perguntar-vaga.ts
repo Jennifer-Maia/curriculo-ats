@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Acao } from '../acoes.ts'
 import { esquemaCv } from './extrair-cv.ts'
+import { linhasExtras } from './texto-cv.ts'
 
 /** Perguntas desta vaga (spec 0015): descobrir fatos verdadeiros que o CV não mostra. */
 const entrada = z.object({
@@ -84,6 +85,7 @@ export const perguntarVaga: Acao<z.infer<typeof entrada>, z.infer<typeof saida>>
         ...e.bullets.map((b) => `  - ${b}`),
       ]),
       `Habilidades: ${cv.habilidades.join(', ')}`,
+      ...linhasExtras(cv),
     ].join('\n'),
     esforco: 'medio',
   }),

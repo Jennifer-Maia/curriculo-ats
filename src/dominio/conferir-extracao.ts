@@ -1,5 +1,6 @@
 import { checarSugestao } from './nunca-inventar'
-import { contemTermo } from './texto'
+import { contemTermo, normalizar } from './texto'
+import { textoDoCv } from './nota-regras'
 import type { Cv } from './tipos'
 
 export type AlertaExtracao = { secao: string; trecho: string; faltando: string[] }
@@ -19,6 +20,10 @@ export function conferirExtracao(cv: Cv, textoOriginal: string): AlertaExtracao[
   const trechos: Trecho[] = [
     item('Contato', cv.contato.nome),
     frase('Contato', cv.contato.local),
+    item('Contato', cv.contato.linkedin),
+    item('Contato', cv.contato.github),
+    item('Contato', cv.contato.portfolio),
+    frase('Título', cv.titulo),
     frase('Resumo', cv.resumo),
     ...cv.experiencias.flatMap((e) => [
       item('Experiência', e.cargo),
@@ -32,6 +37,12 @@ export function conferirExtracao(cv: Cv, textoOriginal: string): AlertaExtracao[
     ]),
     ...cv.habilidades.map((h) => item('Habilidades', h)),
     ...(cv.idiomas ?? []).map((i) => item('Idiomas', i)),
+    ...(cv.projetos ?? []).flatMap((p) => [
+      item('Projetos', p.nome),
+      item('Projetos', p.link),
+      ...p.bullets.map((b) => frase('Projetos', b)),
+    ]),
+    ...(cv.cursos ?? []).flatMap((c) => [item('Cursos', c.nome), item('Cursos', c.instituicao)]),
   ]
 
   const alertas: AlertaExtracao[] = []
@@ -44,4 +55,32 @@ export function conferirExtracao(cv: Cv, textoOriginal: string): AlertaExtracao[
     if (faltando.length > 0) alertas.push({ secao, trecho, faltando })
   }
   return alertas
+}
+
+/** Palavras que não dizem se o conteúdo entrou (meses, "atual"). */
+const NEUTRAS = new Set([
+  'atual', 'presente', 'concluido', 'janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto',
+  'setembro', 'outubro', 'novembro', 'dezembro',
+])
+const MINIMO_PALAVRAS = 3
+/** Parte das palavras da linha que pode faltar antes de avisar. */
+const LIMITE_FALTANDO = 0.5
+
+const palavrasFortes = (t: string) => (normalizar(t).match(/[a-z]{4,}/g) ?? []).filter((p) => !NEUTRAS.has(p))
+
+/**
+ * O caminho contrário (spec 0018): linhas do texto importado que não aparecem em nenhuma seção.
+ * Sem isto, projetos e cursos sumiam do CV sem aviso.
+ */
+export function conferirOmissoes(cv: Cv, textoOriginal: string): string[] {
+  const noCv = new Set(palavrasFortes(textoDoCv(cv)))
+  return textoOriginal
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((linha) => {
+      if (/^https?:\/\//i.test(linha)) return false
+      const palavras = [...new Set(palavrasFortes(linha))]
+      if (palavras.length < MINIMO_PALAVRAS) return false
+      return palavras.filter((p) => !noCv.has(p)).length / palavras.length >= LIMITE_FALTANDO
+    })
 }

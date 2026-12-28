@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Acao } from '../acoes.ts'
 import { esquemaCv } from './extrair-cv.ts'
+import { linhasExtras } from './texto-cv.ts'
 import { REGRA_NIVEL } from './regras.ts'
 
 const entrada = z.object({
@@ -57,6 +58,8 @@ Regras que você NUNCA pode quebrar:
   "noções de"/"conhecimentos em". "não tenho" = proibido, como as faltas.
 - Os requisitos em "Faltas" não podem aparecer em nenhum texto.
 - Não troque o cargo/título da pessoa.
+- Mantenha os números do texto original e todas as habilidades da lista (só mude a ordem).
+- Projeto pessoal não é emprego: ao citar, deixe claro que é projeto.
 ${REGRA_NIVEL}
 Para cada mudança: "motivo" curto (qual requisito ou palavra-chave da vaga ela atende) e "ganho"
 (0–20, pontos estimados na nota ATS). Use -1 em experiencia/bullet quando não se aplicar.`
@@ -95,6 +98,7 @@ export const sugerir: Acao<z.infer<typeof entrada>, z.infer<typeof saida>> = {
       ]),
       `Habilidades: ${cv.habilidades.join(', ')}`,
       `Formação: ${cv.formacao.map((f) => `${f.curso} — ${f.instituicao}`).join('; ')}`,
+      ...linhasExtras(cv),
     ].join('\n'),
     esforco: 'medio',
   }),

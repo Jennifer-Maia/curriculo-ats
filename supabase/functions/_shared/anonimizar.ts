@@ -46,7 +46,11 @@ export function anonimizar<T>(entrada: T): T {
     .split(/[^\p{L}]+/u)
     .filter((p) => p.length > 1 && !LIGACOES.has(p.toLowerCase()))
   const proprios = [...new Set(partes.flatMap((p) => [p.normalize('NFC'), semAcento(p)]))]
-  const valores = Object.values(contato).filter((v): v is string => typeof v === 'string' && v.trim().length > 2)
+  // Link só com a palavra ("GitHub") não identifica ninguém, e tirá-lo apagaria a ferramenta do texto.
+  const valores = Object.entries(contato)
+    .filter(([k, v]) => !(['linkedin', 'github', 'portfolio'].includes(k) && !String(v).includes('.')))
+    .map(([, v]) => v)
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 2)
   // "São Paulo - SP, Brasil" também precisa pegar só "São Paulo".
   const lugares = String(contato.local ?? '')
     .split(/[-–,/|()]/)
@@ -76,7 +80,9 @@ export function anonimizar<T>(entrada: T): T {
         k,
         k === 'contato' && v && typeof v === 'object'
           ? Object.fromEntries(Object.entries(v).map(([c, x]) => [c, x ? MARCA : x]))
-          : andar(v),
+          : k === 'link' && v
+            ? MARCA
+            : andar(v),
       ]),
     )
   }

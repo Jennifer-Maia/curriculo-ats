@@ -14,6 +14,7 @@ import {
   daIA,
   prepararSugestoes,
   progressoPorSecao,
+  sugestoesVigentes,
   NOME_SECAO,
   type Sugestao,
 } from '../dominio/adaptar'
@@ -123,7 +124,7 @@ export default function Adaptar(props: Props) {
     const base = { vaga: dados.vaga, evidencias: dados.evidencias, ia: dados.avaliacao, hoje: mesAtual() }
     const cv = dados.cv
     const nota = (c: Cv) => montarAnalise({ ...base, cv: c }).notaFinal
-    const sugestoes = dados.adaptacao?.sugestoes ?? []
+    const sugestoes = sugestoesVigentes(cv, dados.adaptacao?.sugestoes ?? [])
     const adaptado = aplicarSugestoes(cv, sugestoes)
     const antes = nota(cv)
     // Quanto cada sugestão soma de verdade na nota, se for aceita (mesma conta da nota "com as mudanças").
@@ -177,7 +178,7 @@ export default function Adaptar(props: Props) {
     const adaptacao = { ...dados.adaptacao, sugestoes, notaDepois: null }
     setDados({ ...dados, adaptacao })
     setFaltasDepois(null)
-    const cvAdaptado = aplicarSugestoes(dados.cv, sugestoes)
+    const cvAdaptado = aplicarSugestoes(dados.cv, sugestoesVigentes(dados.cv, sugestoes))
     const nota = montarAnalise({
       cv: cvAdaptado,
       vaga: dados.vaga,
@@ -248,7 +249,7 @@ export default function Adaptar(props: Props) {
     setErro(null)
     setExportando(true)
     try {
-      const cvFinal = aplicarSugestoes(dados.cv, dados.adaptacao?.sugestoes ?? [])
+      const cvFinal = aplicarSugestoes(dados.cv, sugestoesVigentes(dados.cv, dados.adaptacao?.sugestoes ?? []))
       await exportarPdf(cvFinal, nomeArquivoPdf(cvFinal.contato.nome, dados.vaga?.empresa ?? ''))
     } catch {
       setErro('Não deu para gerar o PDF. Tente de novo.')
@@ -286,9 +287,12 @@ export default function Adaptar(props: Props) {
     )
   }
 
-  const { vaga, cv, evidencias, avaliacao, adaptacao, candidatura } = dados
+  const { vaga, cv, evidencias, avaliacao, candidatura } = dados
+  const vigentes = cv ? sugestoesVigentes(cv, dados.adaptacao?.sugestoes ?? []) : []
+  const antigas = (dados.adaptacao?.sugestoes.length ?? 0) - vigentes.length
+  const adaptacao = dados.adaptacao && { ...dados.adaptacao, sugestoes: vigentes }
   const analisada = evidencias.length > 0 || avaliacao !== null
-  const notaDepois = adaptacao?.notaDepois ?? null
+  const notaDepois = antigas > 0 ? null : (adaptacao?.notaDepois ?? null)
   const temMudanca = adaptacao?.sugestoes.some((s) => s.estado === 'aceita' || s.estado === 'editada') ?? false
   const obrigatorios = evidencias.filter((e) => e.obrigatorio)
   const faltasBase = obrigatorios.filter((e) => e.status === 'falta').length
@@ -404,6 +408,14 @@ export default function Adaptar(props: Props) {
 
           <div className="coluna-principal">
 
+          {antigas > 0 && (
+            <p className="aviso-bloqueio">
+              Seu CV base mudou depois desta adaptação: {antigas}{' '}
+              {antigas === 1 ? 'sugestão antiga foi ignorada' : 'sugestões antigas foram ignoradas'}. Analise a vaga de novo e
+              gere novas sugestões.
+            </p>
+          )}
+
           {adaptacao && (
             <section aria-label="Sugestões">
               {adaptacao.sugestoes.map((s) => (
@@ -444,6 +456,17 @@ export default function Adaptar(props: Props) {
                   </strong>
                   <ul>
                     {e.bullets.map((b, j) => (
+                      <li key={j}>{b}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {(notas.adaptado.projetos ?? []).length > 0 && <h3>Projetos</h3>}
+              {(notas.adaptado.projetos ?? []).map((p, i) => (
+                <div key={i}>
+                  <strong>{p.nome}</strong>
+                  <ul>
+                    {p.bullets.map((b, j) => (
                       <li key={j}>{b}</li>
                     ))}
                   </ul>

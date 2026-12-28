@@ -64,6 +64,16 @@ describe('calcularNotaRegras', () => {
     expect(r.partes.flatMap((p) => p.achados)).toEqual([])
   })
 
+  it('CV completo que não tem nada do que a vaga pede fica com nota baixa', () => {
+    const r = calcularNotaRegras(cvBom(), { ...vaga, obrigatorios: ['Java'], desejaveis: ['Kafka'], palavrasChave: ['Scala'] }, HOJE)
+    expect(r.total).toBe(30)
+  })
+
+  it('termo que só aparece em projeto ou curso conta', () => {
+    const cv: Cv = { ...cvBom(), projetos: [{ nome: 'P', bullets: ['Usei Kafka'] }], cursos: [{ nome: 'Terraform', instituicao: 'X' }] }
+    expect(palavrasChaveDoCv(cv, ['Kafka', 'Terraform']).falta).toEqual([])
+  })
+
   it('é determinística: mesma entrada, mesmo resultado', () => {
     expect(calcularNotaRegras(cvBom(), vaga, HOJE)).toEqual(calcularNotaRegras(cvBom(), vaga, HOJE))
   })

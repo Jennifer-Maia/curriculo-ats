@@ -17,6 +17,7 @@ const COR_SUAVE = 80
 
 const ESTILO: Record<Bloco['tipo'], { tamanho: number; negrito: boolean; antes: number }> = {
   nome: { tamanho: 20, negrito: true, antes: 0 },
+  titulo: { tamanho: 11, negrito: false, antes: 2 },
   contato: { tamanho: 9.5, negrito: false, antes: 4 },
   secao: { tamanho: 10.5, negrito: true, antes: 14 },
   item: { tamanho: 10.5, negrito: true, antes: 6 },
@@ -54,6 +55,7 @@ function desenhar(doc: Doc, blocos: Bloco[]) {
 
     switch (b.tipo) {
       case 'nome':
+      case 'titulo':
       case 'contato': {
         const linhas: string[] = doc.splitTextToSize(b.texto, LARGURA)
         for (const l of linhas) {

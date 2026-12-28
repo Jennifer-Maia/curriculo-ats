@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { juntarLinhasPdf, tipoDoArquivo } from './extrair-texto'
+import { comLinks, juntarLinhasPdf, tipoDoArquivo } from './extrair-texto'
 
 describe('tipoDoArquivo', () => {
   it('reconhece PDF e DOCX pelo nome ou pelo tipo', () => {
@@ -34,4 +34,10 @@ describe('juntarLinhasPdf', () => {
     const paginas = [[item('segunda', 50, 700), item('primeira', 50, 750)], [item('página 2', 50, 800)]]
     expect(juntarLinhasPdf(paginas)).toBe('primeira\nsegunda\n\npágina 2')
   })
+})
+
+it('comLinks: acrescenta endereços escondidos, sem repetir nem trazer e-mail', () => {
+  const urls = ['https://github.com/ana', 'https://github.com/ana', 'mailto:ana@ex.com', 'https://ana.dev']
+  expect(comLinks('Ana • GitHub • https://ana.dev', urls)).toBe('Ana • GitHub • https://ana.dev\n\nLinks do arquivo:\nhttps://github.com/ana')
+  expect(comLinks('', urls)).toBe('')
 })

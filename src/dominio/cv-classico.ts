@@ -1,12 +1,12 @@
 /**
  * Modelo "clássico BR" (ticket 14): uma coluna, sem tabelas nem imagens, para ATS ler sem erro.
- * Ordem inspirada na estrutura do CV do JobStep (só a ordem das seções; o visual é nosso).
+ * Experiência e projetos vêm antes da formação: é o que quem recruta para dados procura primeiro (spec 0018).
  * Este módulo só decide O QUE vai no PDF; quem desenha é src/pdf/cv-pdf.ts.
  */
 import type { Cv } from './tipos'
 
 export type Bloco =
-  | { tipo: 'nome' | 'contato' | 'secao' | 'paragrafo' | 'bullet'; texto: string }
+  | { tipo: 'nome' | 'titulo' | 'contato' | 'secao' | 'paragrafo' | 'bullet'; texto: string }
   /** Linha em negrito com algo alinhado à direita (período/conclusão). */
   | { tipo: 'item'; texto: string; direita: string }
 
@@ -44,6 +44,9 @@ export function paraWinAnsi(texto: string): string {
     .trim()
 }
 
+/** "https://www.github.com/ana/" → "github.com/ana" (cabe melhor e continua legível para o ATS). */
+const linkCurto = (l: string) => l.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+
 export function montarCvClassico(cv: Cv): Bloco[] {
   const blocos: Bloco[] = []
   const add = (b: Bloco) => {
@@ -56,16 +59,13 @@ export function montarCvClassico(cv: Cv): Bloco[] {
 
   const c = cv.contato
   add({ tipo: 'nome', texto: c.nome })
-  add({ tipo: 'contato', texto: [c.local, c.telefone, c.email, c.linkedin ?? ''].map((x) => x.trim()).filter(Boolean).join(' · ') })
+  add({ tipo: 'titulo', texto: cv.titulo ?? '' })
+  const links = [c.linkedin, c.github, c.portfolio].map((l) => linkCurto(l ?? ''))
+  add({ tipo: 'contato', texto: [c.local, c.telefone, c.email, ...links].map((x) => x.trim()).filter(Boolean).join(' · ') })
 
   if (cv.resumo.trim()) {
     secao('RESUMO PROFISSIONAL')
     add({ tipo: 'paragrafo', texto: cv.resumo })
-  }
-
-  if (cv.formacao.length) {
-    secao('FORMAÇÃO ACADÊMICA')
-    for (const f of cv.formacao) add({ tipo: 'item', texto: titulo(f.curso, f.instituicao), direita: mesAno(f.conclusao ?? '') })
   }
 
   if (cv.experiencias.length) {
@@ -76,10 +76,31 @@ export function montarCvClassico(cv: Cv): Bloco[] {
     }
   }
 
+  const projetos = (cv.projetos ?? []).filter((p) => p.nome.trim())
+  if (projetos.length) {
+    secao('PROJETOS')
+    for (const p of projetos) {
+      add({ tipo: 'item', texto: p.nome, direita: '' })
+      add({ tipo: 'paragrafo', texto: linkCurto(p.link ?? '') })
+      for (const b of p.bullets) add({ tipo: 'bullet', texto: b })
+    }
+  }
+
   const habilidades = cv.habilidades.map(paraWinAnsi).filter(Boolean)
   if (habilidades.length) {
     secao('COMPETÊNCIAS')
     add({ tipo: 'paragrafo', texto: habilidades.join(' • ') })
+  }
+
+  if (cv.formacao.length) {
+    secao('FORMAÇÃO ACADÊMICA')
+    for (const f of cv.formacao) add({ tipo: 'item', texto: titulo(f.curso, f.instituicao), direita: mesAno(f.conclusao ?? '') })
+  }
+
+  const cursos = (cv.cursos ?? []).filter((x) => x.nome.trim())
+  if (cursos.length) {
+    secao('CURSOS E CERTIFICAÇÕES')
+    for (const x of cursos) add({ tipo: 'item', texto: titulo(x.nome, x.instituicao), direita: mesAno(x.conclusao ?? '') })
   }
 
   const idiomas = (cv.idiomas ?? []).map(paraWinAnsi).filter(Boolean)

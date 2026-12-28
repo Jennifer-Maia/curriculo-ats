@@ -74,6 +74,12 @@ function termoExiste(termo: string, palavras: Set<string>): boolean {
   return palavras.has(`${t}s`) // Dashboard → Dashboards
 }
 
+/** Números do texto antigo que sumiram no novo (resultado medido não pode se perder sem aviso). */
+export const numerosPerdidos = (antes: string, depois: string): string[] =>
+  checarSugestao(depois, antes)
+    .faltando.filter((f) => f.tipo === 'numero')
+    .map((f) => f.valor)
+
 export function checarSugestao(cvBase: string, textoNovo: string): ResultadoChecagem {
   const numerosCv = new Set(numerosDe(cvBase).map(normalizarNumero))
   const palavrasCv = palavrasDoCv(normalizar(cvBase))

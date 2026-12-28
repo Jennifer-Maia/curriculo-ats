@@ -131,4 +131,20 @@ describe('Meu CV base', () => {
     await userEvent.upload(await screen.findByLabelText(/Importar PDF ou DOCX/), new File(['x'], 'cv.pdf'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Use um arquivo PDF ou DOCX.')
   })
+
+  it('avisa o que ficou de fora e deixa acrescentar projeto (spec 0018)', async () => {
+    const texto = `${textoColado}\nValidador de contratos antes da ingestão`
+    const { ia, repo } = servicos({ cv: extraido, textoOriginal: texto, atualizadoEm: '' })
+    render(<MeuCvBase ia={ia} repo={repo} />)
+    const aviso = await screen.findByRole('region', { name: 'Pode ter ficado de fora' })
+    expect(within(aviso).getByText(/Validador de contratos/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar projeto' }))
+    await userEvent.type(screen.getByLabelText('Nome do projeto'), 'Validador de contratos antes da ingestão')
+    expect(screen.queryByRole('region', { name: 'Pode ter ficado de fora' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar CV base' }))
+    expect(repo.salvar).toHaveBeenCalledWith(
+      expect.objectContaining({ projetos: [expect.objectContaining({ nome: 'Validador de contratos antes da ingestão' })] }),
+      texto,
+    )
+  })
 })

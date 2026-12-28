@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { Cv } from '../../../../src/dominio/tipos.ts'
-import { extrairCv } from './extrair-cv.ts'
+import { esquemaCv, extrairCv } from './extrair-cv.ts'
 import { ACOES } from '../registro.ts'
 
 const cvValido = {
@@ -12,6 +12,8 @@ const cvValido = {
   formacao: [{ curso: 'Estatística', instituicao: 'UFPE', conclusao: '2020' }],
   habilidades: ['SQL'],
   idiomas: ['Inglês avançado'],
+  projetos: [{ nome: 'Validador', link: 'github.com/ana/validador', bullets: ['Criei em Python'] }],
+  cursos: [{ nome: 'Fundamentos', instituicao: 'Academia', conclusao: '2025' }],
 }
 
 describe('ação extrair-cv', () => {
@@ -22,6 +24,12 @@ describe('ação extrair-cv', () => {
   it('a saída tem o mesmo formato do Cv do app', () => {
     expectTypeOf<ReturnType<typeof extrairCv.saida.parse>>().toExtend<Cv>()
     expect(extrairCv.saida.parse(cvValido)).toEqual(cvValido)
+  })
+
+  it('importação exige projetos e cursos (spec 0018); CV antigo, sem eles, ainda vale como entrada', () => {
+    const { projetos: _p, cursos: _c, ...antigo } = cvValido
+    expect(extrairCv.saida.safeParse(antigo).success).toBe(false)
+    expect(esquemaCv.safeParse(antigo).success).toBe(true)
   })
 
   it('recusa datas fora do formato AAAA-MM', () => {
