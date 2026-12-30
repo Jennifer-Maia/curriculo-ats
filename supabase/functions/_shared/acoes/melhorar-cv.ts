@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Acao } from '../acoes.ts'
 import { esquemaCv } from './extrair-cv.ts'
 import { linhasExtras } from './texto-cv.ts'
-import { REGRA_NIVEL } from './regras.ts'
+import { REGRA_NIVEL, REGRA_RESUMO } from './regras.ts'
 
 type CvEntrada = z.infer<typeof esquemaCv>
 
@@ -42,7 +42,7 @@ const saidaMelhorar = z.object({
 
 const SISTEMA_MELHORAR = `Você revisa um currículo (CV) em português, sem vaga específica, para deixá-lo mais claro e forte.
 Proponha até 12 melhorias, uma por item (cada item no máximo uma vez):
-- tipo "resumo": reescreva o resumo (2–4 frases, até 90 palavras).
+- tipo "resumo": reescreva o resumo.
 - tipo "bullet": reescreva UMA conquista, indicando "experiencia" e "bullet" pelos números [exp N, bullet M].
   Comece com verbo de ação no passado ("Criei", "Reduzi", "Automatizei"), diga o resultado, até 35 palavras.
 - tipo "habilidades": a lista organizada, sem repetidos, um item por linha.
@@ -50,6 +50,7 @@ Regras que você NUNCA pode quebrar:
 - Não invente números, ferramentas, empresas, cargos, datas, certificações ou responsabilidades.
 - Use só fatos que já estão no CV. Pode reorganizar, encurtar e trocar palavras.
 ${REGRA_NIVEL}
+${REGRA_RESUMO}
 - Quando a melhoria pediria um dado que o CV não tem (quantidade, %, tempo, tamanho de equipe), NÃO suponha:
   escreva a melhor versão sem esse dado em "depois" e faça uma "pergunta" curta e direta para a pessoa
   (ex.: "Quantos chamados você atendia por semana, em média?"). Sem dado faltando, "pergunta" = "".
@@ -91,6 +92,7 @@ Regras que você NUNCA pode quebrar:
 - Se a resposta for vaga ("uns 40", "mais ou menos"), use "cerca de".
 - Se a pessoa disser que algo está exagerado ou fora da realidade, suavize: ela sabe melhor que você.
 ${REGRA_NIVEL}
+${REGRA_RESUMO}
 - Mantenha o mesmo tipo de item (bullet continua bullet; resumo continua resumo), até 35 palavras para bullet.
 Devolva só o texto novo em "depois".`
 

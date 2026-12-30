@@ -46,7 +46,7 @@ function temCaraTecnica(palavra: string): boolean {
 }
 
 /** Termos próprios do texto, na ordem em que aparecem. */
-function termosDe(texto: string): string[] {
+export function termosDe(texto: string): string[] {
   const termos: string[] = []
   // Frase nova começa no início do texto, depois de . ! ? : ; ou quebra de linha (ou marcador "-").
   for (const m of texto.matchAll(PALAVRA)) {

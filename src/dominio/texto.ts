@@ -8,6 +8,16 @@ export function normalizar(texto: string): string {
 /** "30 minutos ; os" → "30 minutos; os". O PDF quebra o texto em negrito e deixa espaço antes da pontuação. */
 export const colarPontuacao = (t: string) => t.replace(/(\S)[ \t]+([,;:.])(?=\s|$)/g, '$1$2')
 
+/** "- Preparo aulas" → "Preparo aulas". Marcador colado do Word/PDF, que viraria "• -" no currículo. */
+export const semMarcador = (t: string) => t.replace(/^(?:\s*[-–—•·*▪●◦‣](?=\s))+\s*/, '')
+
+/** "SQL, Python (pandas, numpy)" → ["SQL", "Python (pandas, numpy)"]: vírgula ou linha separa; parênteses não. */
+export const separarLista = (t: string) =>
+  t
+    .split(/\n|[,;•](?=\s)(?![^(\n]*\))/)
+    .map((x) => semMarcador(x).trim())
+    .filter(Boolean)
+
 /** Remove pontuação solta do fim de uma palavra: "Databricks." → "Databricks". */
 export function semPontuacaoFinal(palavra: string): string {
   return palavra.replace(/[.\-_]+$/, '')

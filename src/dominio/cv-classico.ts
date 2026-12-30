@@ -3,7 +3,7 @@
  * Experiência e projetos vêm antes da formação: é o que quem recruta para dados procura primeiro (spec 0018).
  * Este módulo só decide O QUE vai no PDF; quem desenha é src/pdf/cv-pdf.ts.
  */
-import { colarPontuacao } from './texto'
+import { colarPontuacao, semMarcador, separarLista } from './texto'
 import type { Cv } from './tipos'
 
 export type Bloco =
@@ -52,7 +52,7 @@ const linkCurto = (l: string) => l.trim().replace(/^https?:\/\/(www\.)?/i, '').r
 export function montarCvClassico(cv: Cv): Bloco[] {
   const blocos: Bloco[] = []
   const add = (b: Bloco) => {
-    const texto = paraWinAnsi(b.texto)
+    const texto = paraWinAnsi(b.tipo === 'bullet' ? semMarcador(b.texto) : b.texto)
     if (!texto) return
     blocos.push(b.tipo === 'item' ? { ...b, texto, direita: paraWinAnsi(b.direita) } : { ...b, texto })
   }
@@ -88,7 +88,7 @@ export function montarCvClassico(cv: Cv): Bloco[] {
     }
   }
 
-  const habilidades = cv.habilidades.map(paraWinAnsi).filter(Boolean)
+  const habilidades = cv.habilidades.flatMap(separarLista).map(paraWinAnsi).filter(Boolean)
   if (habilidades.length) {
     secao('COMPETÊNCIAS')
     add({ tipo: 'paragrafo', texto: habilidades.join(' • ') })

@@ -8,8 +8,9 @@
 import { textoDoCv } from './nota-regras'
 import { checarSugestao } from './nunca-inventar'
 import { autoriaExagerada } from './autoria'
-import { contemTermo } from './texto'
-import type { AlvoSugestao, Cv, SugestaoIA, SugestaoPlanaIA } from './tipos'
+import { ferramentasEsquecidas, termosDeOutraExperiencia } from './coerencia'
+import { contemTermo, semMarcador, separarLista } from './texto'
+import type { AlvoSugestao, Cv, SugestaoIA, SugestaoPlanaIA, Vaga } from './tipos'
 
 export type EstadoSugestao = 'pendente' | 'aceita' | 'editada' | 'recusada' | 'bloqueada'
 export type SecaoSugestao = 'resumo' | 'experiencia' | 'habilidades'
@@ -38,7 +39,7 @@ const SECAO: Record<AlvoSugestao['tipo'], SecaoSugestao> = {
   habilidades: 'habilidades',
 }
 
-const itens = (texto: string) => texto.split('\n').map((x) => x.trim()).filter(Boolean)
+const itens = separarLista
 
 export function antesDe(cv: Cv, alvo: AlvoSugestao): string | null {
   switch (alvo.tipo) {
@@ -63,23 +64,55 @@ function semPerderHabilidades(antes: string, depois: string): string {
  * apontar para outra empresa: só vale o que ainda bate com o "antes".
  */
 export const sugestoesVigentes = <S extends Sugestao>(cv: Cv, sugestoes: S[]): S[] =>
-  sugestoes.filter((s) => antesDe(cv, s.alvo) === s.antes)
+  sugestoes.filter((s) => {
+    const atual = antesDe(cv, s.alvo)
+    // Só o marcador ("- ") mudou: é o mesmo texto.
+    return atual !== null && semMarcador(atual) === semMarcador(s.antes)
+  })
+
+export type ContextoAdaptacao = {
+  vaga?: Pick<Vaga, 'obrigatorios' | 'desejaveis' | 'palavrasChave'>
+  /** O que a pessoa confirmou e o que disse que não tem (spec 0015). */
+  confirmados?: string
+  negados?: string[]
+}
+
+/** Garante na lista as ferramentas que a vaga pede e o CV comprova, mesmo sem a IA lembrar (spec 0020). */
+function comFerramentasDaVaga(cv: Cv, brutas: SugestaoIA[], { vaga, negados }: ContextoAdaptacao): SugestaoIA[] {
+  if (!vaga) return brutas
+  const daLista = brutas.find((s) => s.alvo.tipo === 'habilidades')
+  const lista = semPerderHabilidades(cv.habilidades.join('\n'), daLista?.depois.trim() || cv.habilidades.join('\n'))
+  const novas = ferramentasEsquecidas(cv, itens(lista), vaga, negados)
+  if (novas.length === 0) return brutas
+  const aviso = `A vaga pede e seu CV comprova: ${novas.join(', ')}.`
+  const nova: SugestaoIA = {
+    alvo: { tipo: 'habilidades' },
+    depois: [lista, ...novas].join('\n'),
+    motivo: [daLista?.motivo.trim(), aviso].filter(Boolean).join(' '),
+    ganho: daLista?.ganho ?? 0,
+  }
+  return daLista ? brutas.map((s) => (s === daLista ? nova : s)) : [...brutas, nova]
+}
 
 /** @param textoOriginal texto importado do CV (também conta como fonte de fatos). */
-export function prepararSugestoes(cv: Cv, textoOriginal: string, brutas: SugestaoIA[]): Sugestao[] {
+export function prepararSugestoes(cv: Cv, textoOriginal: string, brutas: SugestaoIA[], contexto: ContextoAdaptacao = {}): Sugestao[] {
   const base = `${textoDoCv(cv)}\n${textoOriginal}`
   const resultado: Sugestao[] = []
 
-  for (const s of brutas) {
+  for (const s of comFerramentasDaVaga(cv, brutas, contexto)) {
     const antes = antesDe(cv, s.alvo)
     if (antes === null) continue
-    const depois = s.alvo.tipo === 'habilidades' ? semPerderHabilidades(antes, s.depois) : s.depois.trim()
-    if (!depois || depois === antes.trim()) continue
+    const depois = s.alvo.tipo === 'habilidades' ? semPerderHabilidades(antes, s.depois) : semMarcador(s.depois).trim()
+    if (!depois || depois === semMarcador(antes).trim()) continue
 
     const faltando =
       s.alvo.tipo === 'habilidades'
         ? itens(depois).filter((h) => !contemTermo(base, h))
-        : [...checarSugestao(base, depois).faltando.map((f) => f.valor), ...autoriaExagerada(cv, antes, depois)]
+        : [
+            ...checarSugestao(base, depois).faltando.map((f) => f.valor),
+            ...(s.alvo.tipo === 'bullet' ? termosDeOutraExperiencia(cv, s.alvo.experiencia, depois, contexto.confirmados) : []),
+            ...autoriaExagerada(cv, antes, depois),
+          ]
 
     resultado.push({
       alvo: s.alvo,

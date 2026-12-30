@@ -114,3 +114,34 @@ describe('daIA', () => {
     expect(daIA({ tipo: 'resumo', experiencia: -1, bullet: -1, depois: 'x', motivo: '', ganho: 0 }).alvo).toEqual({ tipo: 'resumo' })
   })
 })
+
+describe('adaptação mais inteligente (spec 0020)', () => {
+  const comOracle: Cv = {
+    ...cv,
+    experiencias: [
+      { ...cv.experiencias[0], bullets: ['- Automatizei cargas com Python'] },
+      { cargo: 'Estágio', empresa: 'Z', inicio: '2020-01', fim: '2021-01', bullets: ['Investiguei dados em Oracle'] },
+    ],
+  }
+  const vaga = { obrigatorios: ['SQL'], desejaveis: ['Oracle: PL/SQL e ODI'], palavrasChave: [] }
+
+  it('Oracle entra nas habilidades mesmo se a IA esquecer a lista ou não a mandar', () => {
+    const semLista = prepararSugestoes(comOracle, '', [], { vaga })
+    expect(semLista[0]).toMatchObject({ depois: 'Python\nSQL\nPower BI\nOracle', estado: 'pendente' })
+    const [h] = prepararSugestoes(comOracle, '', [{ alvo: { tipo: 'habilidades' }, depois: 'SQL, Python', motivo: 'm', ganho: 1 }], { vaga })
+    expect(h.depois).toBe('SQL\nPython\nPower BI\nOracle')
+    expect(prepararSugestoes(comOracle, '', [], { vaga, negados: ['Oracle'] })).toEqual([])
+  })
+
+  it('ferramenta de outro emprego bloqueia, até a pessoa confirmar', () => {
+    const s: SugestaoIA[] = [{ alvo: { tipo: 'bullet', experiencia: 0, bullet: 0 }, depois: '- Automatizei cargas com Python e Oracle', motivo: '', ganho: 1 }]
+    expect(prepararSugestoes(comOracle, '', s)[0]).toMatchObject({ estado: 'bloqueada', faltando: ['Oracle'], depois: 'Automatizei cargas com Python e Oracle' })
+    expect(prepararSugestoes(comOracle, '', s, { confirmados: 'Oracle' })[0].estado).toBe('pendente')
+  })
+
+  it('tirar o marcador do CV base não derruba a sugestão já feita', () => {
+    const s = prepararSugestoes(comOracle, '', [{ alvo: { tipo: 'bullet', experiencia: 0, bullet: 0 }, depois: 'Automatizei com Python', motivo: '', ganho: 1 }])
+    const limpo = { ...comOracle, experiencias: [{ ...comOracle.experiencias[0], bullets: ['Automatizei cargas com Python'] }] }
+    expect(sugestoesVigentes(limpo, s)).toHaveLength(1)
+  })
+})

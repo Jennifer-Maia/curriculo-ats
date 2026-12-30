@@ -2,6 +2,9 @@ import { useId, useState, type ReactNode } from 'react'
 import { NOME_SECAO, textoFinal, type Sugestao } from '../dominio/adaptar'
 import type { Cv } from '../dominio/tipos'
 import { numerosPerdidos } from '../dominio/nunca-inventar'
+import { avisosDaSugestao } from '../dominio/coerencia'
+import { textoDoCv } from '../dominio/nota-regras'
+import { contemTermo } from '../dominio/texto'
 import { MAXIMO_AJUSTE } from '../dominio/confirmar'
 
 function onde(cv: Cv, s: Sugestao): string {
@@ -53,6 +56,14 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
   /** Só pergunta, ainda sem texto novo: não há o que aceitar. */
   const semMudanca = textoFinal(s).trim() === s.antes.trim()
   const perdidos = s.alvo.tipo === 'habilidades' || semMudanca ? [] : numerosPerdidos(s.antes, textoFinal(s))
+  const avisos = semMudanca || s.estado === 'recusada' ? [] : avisosDaSugestao(cv, s.alvo, s.antes, textoFinal(s))
+  /** Está no CV, mas em outra experiência (spec 0020). */
+  const deOutra = s.alvo.tipo === 'bullet' ? s.faltando.filter((t) => contemTermo(textoDoCv(cv), t)) : []
+  const foraDoCv = s.faltando.filter((t) => !deOutra.includes(t))
+  const duvidas = [
+    ...(foraDoCv.length ? [`não achei no seu CV base — ${foraDoCv.join(', ')}`] : []),
+    ...(deOutra.length ? [`está no seu CV, mas não nesta experiência — ${deOutra.join(', ')}`] : []),
+  ].join('; ')
 
   return (
     <article className={`sugestao sugestao-${s.estado}`}>
@@ -68,9 +79,14 @@ export default function CartaoSugestao<S extends Sugestao>(props: {
       {perdidos.length > 0 && s.estado !== 'recusada' && (
         <p className="aviso-bloqueio">Atenção: o texto novo perdeu este número do original — {perdidos.join(', ')}.</p>
       )}
+      {avisos.map((a) => (
+        <p key={a} className="aviso-bloqueio">
+          {a}
+        </p>
+      ))}
       {s.estado === 'bloqueada' && (
         <p className="aviso-bloqueio">
-          Precisa de confirmação: não achei no seu CV base — {s.faltando.join(', ')}.{' '}
+          Precisa de confirmação: {duvidas}.{' '}
           {aoResponder ? 'Diga o que é verdade e eu reescrevo.' : 'Edite para tirar, ou confirme se é verdade.'}
         </p>
       )}

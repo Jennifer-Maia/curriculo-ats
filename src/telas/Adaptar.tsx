@@ -26,6 +26,8 @@ import CartaoVeredito from './CartaoVeredito'
 import {
   aplicarAjuste,
   aplicarRespostas,
+  melhorResumo,
+  pedidoDeResumoForte,
   pedidoDeAjuste,
   pedidoDeReescrita,
   reescreverHabilidades,
@@ -142,6 +144,18 @@ export default function Adaptar(props: Props) {
     return { adaptado, antes, agora: nota(adaptado), ganhos }
   }, [dados])
 
+  /** Resumo fraco volta uma vez para a IA (spec 0020). Se falhar, fica o primeiro, com o aviso no cartão. */
+  async function reforcarResumo(d: Dados, vaga: VagaSalva, cv: Cv, s: Sugestao): Promise<Sugestao> {
+    const pedido = pedidoDeResumoForte(cv, vaga, s)
+    if (!pedido) return s
+    try {
+      const { depois } = await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedido)
+      return melhorResumo(cv, s, aplicarRespostas(cv, fonteDeFatos(d), s, {}, depois))
+    } catch {
+      return s
+    }
+  }
+
   async function gerar() {
     if (!dados?.vaga || !dados.cv) return
     const { vaga, cv, evidencias, fatos } = dados
@@ -161,13 +175,18 @@ export default function Adaptar(props: Props) {
         fatos: fatosParaIA(fatos),
       })
       // O que a pessoa confirmou nas perguntas também conta como fonte de fatos ("nunca inventar").
-      const preparadas = prepararSugestoes(cv, fonteDeFatos(dados), sugestoes.map(daIA))
+      const preparadas = prepararSugestoes(cv, fonteDeFatos(dados), sugestoes.map(daIA), {
+        vaga,
+        confirmados: textoDosFatos(fatos),
+        negados: fatos.filter((f) => f.nivel === 'nao').map((f) => f.assunto),
+      })
       if (preparadas.length === 0) {
         setErro('A IA não trouxe nenhuma mudança útil desta vez. Tente gerar de novo.')
         return
       }
+      const finais = await Promise.all(preparadas.map((s) => reforcarResumo(dados, vaga, cv, s)))
       const nota = montarAnalise({ cv, vaga, evidencias, ia: dados.avaliacao, hoje: mesAtual() }).notaFinal
-      const adaptacao = await repoAdaptacoes.criar(idVaga, preparadas, montarAdaptado(cv, [], dados.ocultos), nota)
+      const adaptacao = await repoAdaptacoes.criar(idVaga, finais, montarAdaptado(cv, [], dados.ocultos), nota)
       setDados({ ...dados, adaptacao })
     } catch (e) {
       setErro(e instanceof ErroIA ? e.message : 'Não deu para gerar sugestões agora. Tente de novo.')
@@ -227,7 +246,7 @@ export default function Adaptar(props: Props) {
     if (!dados?.cv) return 'Não deu para refazer agora. Tente de novo.'
     try {
       const { depois } = await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeAjuste(dados.cv, s, pedido))
-      await mudar(aplicarAjuste(dados.cv, fonteDeFatos(dados), s, respostas, depois))
+      await mudar(aplicarAjuste(dados.cv, fonteDeFatos(dados), s, respostas, depois, textoDosFatos(dados.fatos)))
       return null
     } catch (e) {
       return e instanceof ErroIA ? e.message : 'Não deu para refazer agora. Tente de novo.'
@@ -242,7 +261,7 @@ export default function Adaptar(props: Props) {
           ? reescreverHabilidades(s, r)
           : (await ia.chamar<{ depois: string }>('reescrever-com-resposta', pedidoDeReescrita(dados.cv, s, r, comentario)))
               .depois
-      const nova = aplicarRespostas(dados.cv, fonteDeFatos(dados), s, r, novo)
+      const nova = aplicarRespostas(dados.cv, fonteDeFatos(dados), s, r, novo, textoDosFatos(dados.fatos))
       setRespostas((antes) => ({ ...antes, ...r }))
       await mudar(nova)
       return null

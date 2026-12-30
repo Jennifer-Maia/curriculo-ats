@@ -485,3 +485,31 @@ describe('Autoria honesta e projetos por vaga (spec 0019)', () => {
     expect(screen.getByRole('checkbox', { name: /Projeto B/ })).toBeChecked()
   })
 })
+
+describe('resumo fraco (spec 0020)', () => {
+  const fraco = 'Profissional em transição para dados, com Python.'
+  const forte =
+    'Analista de dados com experiência em Python na construção e na sustentação de cargas usadas por áreas de negócio. ' +
+    'Desenvolveu painéis para 3 áreas e cuidou das rotinas de carga que alimentam esses painéis, com atenção à qualidade ' +
+    'dos dados entregues e ao uso no dia a dia.'
+  const comResumo = (refeito: () => Promise<unknown>) => {
+    const s = servicos()
+    vi.mocked(s.ia.chamar).mockImplementation(((acao: string) =>
+      acao === 'sugerir'
+        ? Promise.resolve({ sugestoes: [{ tipo: 'resumo', experiencia: -1, bullet: -1, depois: fraco, motivo: '', ganho: 1 }] })
+        : refeito()) as ClienteIA['chamar'])
+    return s
+  }
+
+  it('é refeito sozinho antes de aparecer', async () => {
+    const [cartao] = await gerar(comResumo(() => Promise.resolve({ depois: forte })))
+    expect(within(cartao).getByText(forte)).toBeInTheDocument()
+    expect(within(cartao).queryByText(/diminui você/)).not.toBeInTheDocument()
+  })
+
+  it('se a IA falhar, mostra o primeiro com o aviso', async () => {
+    const [cartao] = await gerar(comResumo(() => Promise.reject(new Error('x'))))
+    expect(within(cartao).getByText(fraco)).toBeInTheDocument()
+    expect(within(cartao).getByText(/diminui você/)).toBeInTheDocument()
+  })
+})

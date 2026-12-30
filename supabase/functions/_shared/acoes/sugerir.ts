@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Acao } from '../acoes.ts'
 import { esquemaCv } from './extrair-cv.ts'
 import { linhasExtras } from './texto-cv.ts'
-import { REGRA_NIVEL } from './regras.ts'
+import { REGRA_NIVEL, REGRA_RESUMO } from './regras.ts'
 
 const entrada = z.object({
   cv: esquemaCv,
@@ -47,7 +47,7 @@ const saida = z.object({
 
 const SISTEMA = `Você adapta um currículo (CV) para uma vaga, para passar em filtros ATS sem mentir.
 Proponha de 4 a 12 mudanças, uma por item:
-- tipo "resumo": reescreva o resumo (2–4 frases) destacando o que o CV comprova e que a vaga pede.
+- tipo "resumo" (sempre inclua): reescreva o resumo destacando o que o CV comprova e que a vaga pede.
 - tipo "bullet": reescreva UMA conquista, indicando "experiencia" e "bullet" pelos números [exp N, bullet M].
 - tipo "habilidades": a lista de habilidades reordenada (mais relevantes para a vaga primeiro), um item por linha.
   Pode renomear para o termo da vaga só se for a mesma coisa (ex.: "Git" → "Git/GitHub" se o CV citar GitHub).
@@ -59,8 +59,10 @@ Regras que você NUNCA pode quebrar:
 - Os requisitos em "Faltas" não podem aparecer em nenhum texto.
 - Não troque o cargo/título da pessoa.
 - Mantenha os números do texto original e todas as habilidades da lista (só mude a ordem).
+- Ferramenta que a vaga pede, aparece nas experiências ou projetos e não está em Habilidades: acrescente à lista.
 - Projeto pessoal não é emprego: ao citar, deixe claro que é projeto.
 ${REGRA_NIVEL}
+${REGRA_RESUMO}
 Para cada mudança: "motivo" curto (qual requisito ou palavra-chave da vaga ela atende) e "ganho"
 (0–20, pontos estimados na nota ATS). Use -1 em experiencia/bullet quando não se aplicar.`
 
