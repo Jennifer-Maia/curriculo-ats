@@ -55,7 +55,7 @@ export default function DialogoConfirmar(props: {
       }}
     >
       <h2 id={id}>O que é verdade?</h2>
-      <p>Isto não está no seu CV base. Responda e eu reescrevo o texto.</p>
+      <p>Isto não está no seu CV base ou não aparece nesta experiência. Responda e eu reescrevo o texto.</p>
       {s.faltando.map((t) => (
         <fieldset key={t}>
           <legend>{t}</legend>

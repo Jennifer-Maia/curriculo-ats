@@ -111,3 +111,13 @@ describe('nomeArquivoPdf', () => {
     expect(nomeArquivoPdf('Ana', '')).toBe('CV - Ana.pdf')
   })
 })
+
+it('marcador colado no item não duplica, e lista com vírgulas é separada (spec 0020)', () => {
+  const blocos = montarCvClassico({
+    ...cv,
+    experiencias: [{ ...cv.experiencias[0], bullets: ['- Preparo aulas', '• - Conduzi 2 módulos', '-5% de custo'] }],
+    habilidades: ['SQL, Python (pandas, numpy), CI/CD'],
+  })
+  expect(blocos.filter((b) => b.tipo === 'bullet').map((b) => b.texto)).toEqual(['Preparo aulas', 'Conduzi 2 módulos', '-5% de custo'])
+  expect(blocos).toContainEqual({ tipo: 'paragrafo', texto: 'SQL • Python (pandas, numpy) • CI/CD' })
+})
